@@ -266,3 +266,18 @@ def test_extraction_status_flags_outdated_settings(tmp_path):
     assert extraction_status(store, settings, assessment_id)["outdated"] is False
     changed = settings.model_copy(update={"bursa_docling_timeout_seconds": 7200})
     assert extraction_status(store, changed, assessment_id)["outdated"] is True
+
+
+def test_intentionally_blank_pages_count_as_blank(tmp_path):
+    from io import BytesIO
+    from reportlab.pdfgen import canvas
+    from bursa.extraction import BLANK_PAGE
+    assert BLANK_PAGE.fullmatch("This page has been intentionally left blank.")
+    assert BLANK_PAGE.fullmatch("[ Page intentionally left blank ]")
+    assert not BLANK_PAGE.fullmatch("Revenue was intentionally left blank in the prior year table.")
+    output = BytesIO()
+    pdf = canvas.Canvas(output, pagesize=(612, 792))
+    pdf.drawString(200, 400, "This page has been intentionally left blank.")
+    pdf.showPage(); pdf.save()
+    pages, _ = native_extract(BytesIO(output.getvalue()), "run")
+    assert pages[0]["status"] == "blank" and pages[0]["reason"] == "Intentionally blank page."

@@ -151,7 +151,7 @@ Record future changes here with date, reason and impact on milestones. Keep appl
 
 ## Open inputs and limitations
 
-- Anthropic API access is needed to validate M3 live. Configure ANTHROPIC_API_KEY in the backend .env; never paste secrets into this tracker.
+- Anthropic API access is needed to validate M3 live. Configure ANTHROPIC_API_KEY in the project-root .env (next to .env.example); never paste secrets into this tracker.
 - Representative English digital reports and adjudicated financial examples have not yet been selected.
 - Synthetic geometry and real Docling smoke checks have been measured as above. Broader real-report accuracy and live model quality/cost remain unmeasured.
 - Detailed accounting mappings and rule-specific applicability must be reviewed for affected cases; do not resolve them by guessing.

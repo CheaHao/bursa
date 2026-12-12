@@ -21,6 +21,9 @@ def normalize_box(box, width, height):
     return [max(0., min(1., v)) for v in values]
 
 
+BLANK_PAGE = re.compile(r"\W*(this\s+)?page\s+(has\s+been\s+|is\s+)?(intentionally|deliberately)\s+(been\s+)?left\s+blank\W*", re.I)
+
+
 def flag_page(page, status, reason):
     """Mark a page as having a problem without discarding reasons recorded earlier."""
     if page["status"] == "successful":
@@ -72,7 +75,9 @@ def native_extract(path, run_id, observation=None):
             try:
                 words = page.extract_words()
                 lines = page.extract_text_lines(return_chars=False)
-                if not words:
+                if words and BLANK_PAGE.fullmatch(" ".join(w["text"] for w in words)):
+                    meta.update(status="blank", reason="Intentionally blank page.")
+                elif not words:
                     meta.update(status="unsupported" if page.images else "blank", reason="No native text; OCR is deferred." if page.images else "Blank page; no native text or images.")
                 elif page.images:
                     meta.update(status="partial", reason="Images present; embedded image text is not reviewed by the digital-PDF pipeline.")
@@ -145,7 +150,9 @@ def docling_extract(path, pages, run_id, settings, observation):
     if status not in {"success", "partial_success"}:
         raise ValueError(f"Docling conversion status: {result.status}")
     output = []
-    for item, _ in result.document.iterate_items():
+    # traverse_pictures: Docling sometimes treats a whole designed page as one
+    # picture and nests the page's real text inside it. Without this, that text is lost.
+    for item, _ in result.document.iterate_items(traverse_pictures=True):
         label = str(item.label).lower().split('.')[-1]
         if label in {"picture", "page_header", "page_footer"}:
             # Preserve text headers/footers too: they can include units, dates and
@@ -202,7 +209,7 @@ def docling_extract(path, pages, run_id, settings, observation):
 def extraction_config(settings):
     """Everything that changes extraction output. A change here makes earlier runs outdated."""
     return {"backend": settings.bursa_extraction_backend, "ocr": False, "tables": True,
-              "adapter_version": "m2-v2", "docling": importlib.metadata.version("docling"), "docling_models": importlib.metadata.version("docling-ibm-models"), "pdfplumber": importlib.metadata.version("pdfplumber"), "artifacts_path": str(settings.bursa_docling_artifacts_path.resolve()) if settings.bursa_docling_artifacts_path else "automatic", "docling_timeout_seconds": settings.bursa_docling_timeout_seconds, "native_table_filter": "v1"}
+              "adapter_version": "m2-v2", "docling": importlib.metadata.version("docling"), "docling_models": importlib.metadata.version("docling-ibm-models"), "pdfplumber": importlib.metadata.version("pdfplumber"), "artifacts_path": str(settings.bursa_docling_artifacts_path.resolve()) if settings.bursa_docling_artifacts_path else "automatic", "docling_timeout_seconds": settings.bursa_docling_timeout_seconds, "native_table_filter": "v1", "docling_traverse_pictures": True, "blank_page_text": "v1"}
 
 
 def config_fingerprint(document_sha256, config):

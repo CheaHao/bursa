@@ -65,7 +65,7 @@ class HaikuReviewer:
         with span(self.repository, self.assessment_id, "haiku_coverage_batch", {"prompt_version": PROMPT_VERSION, "request": request}, "model") as observation:
             if not self.settings.anthropic_api_key:
                 observation.step("configuration_check", {"configured": False, "environment_variable": "ANTHROPIC_API_KEY"})
-                raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the backend .env and restart to resume coverage. Extraction and search remain available.")
+                raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the .env file in the project root (next to .env.example), then restart the backend and resume. Extraction and search remain available.")
             client = Anthropic(api_key=self.settings.anthropic_api_key, max_retries=0, timeout=120)
             try:
                 for attempt in range(1, 4):
