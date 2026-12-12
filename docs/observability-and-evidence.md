@@ -39,11 +39,11 @@ Original-PDF and artifact reads check hashes. This detects changed files; it doe
 
 ## Extraction versions and coverage
 
-**New extraction version** creates a new run and preserves earlier evidence and raw artifacts. Search defaults to the latest extraction. Previous evidence IDs remain readable. New extraction invalidates current coverage/result references and moves the graph back to coverage; it does not reuse old review approval for a new evidence version.
+**Re-extract document** creates a new run and preserves earlier evidence and raw artifacts. The workspace shows a notice when the current extraction was made with different settings, and a progress bar while extraction runs (pass 1 pdfplumber, pass 2 Docling). Search defaults to the latest extraction. Previous evidence IDs remain readable. New extraction invalidates current coverage/result references and moves the graph back to coverage; it does not reuse old review approval for a new evidence version.
 
-Every physical page has a status. Digital text, blank pages, partial extraction, image regions, unsupported scans and failures remain distinct. Docling failure produces an explicit native fallback warning and partial status rather than silently claiming full layout extraction.
+Every physical page has a status. Digital text, blank pages (including *intentionally left blank* pages), partial extraction, image regions, unsupported scans and failures remain distinct. A page can carry several reasons, joined by ` | `; a later check never replaces an earlier reason. Docling failure produces an explicit native fallback warning and partial status rather than silently claiming full layout extraction. A partial Docling result, for example when `BURSA_DOCLING_TIMEOUT_SECONDS` is reached, produces a run warning that names the pages without structured content.
 
-Coverage reviews every extracted coverable element in bounded batches. Numeric tokens/cells are retained as source observations without duplicating them as independent first-pass obligations when their parent text/table is already reviewed. Large tables are divided into row-oriented units with repeated headers. Missing unit responses remain unreviewed; duplicate/unknown IDs are rejected. Successful batches are cached only for identical extraction, input, prompt and model configuration. Failure of a later batch does not erase earlier outputs.
+Coverage accounts for every extracted coverable element. Elements that duplicate Docling's text for the same page, and short text repeated on 5 or more pages, are recorded as excluded with a reason; the rest are reviewed in bounded batches and labelled relevant, context, uncertain or apparently unrelated. Numeric tokens/cells are retained as source observations without duplicating them as independent first-pass obligations when their parent text/table is already reviewed. Large tables are divided into row-oriented units with repeated headers. Missing unit responses remain unreviewed; duplicate/unknown IDs are rejected. Model requests disable parallel tool calls; if an answer still arrives as several tool calls they are merged before these checks. An answer cut off at the output limit splits the batch in half, recursively, until each part fits. Successful batches are cached only for identical extraction, input, prompt and model configuration. Failure of a later batch does not erase earlier outputs.
 
 The document map is an evidence-anchored LLM proposal. Existing IDs prove source anchoring, not correct interpretation. Relevant and uncertain content still needs the later investigator and human review. A complete first pass requires all review units and no unresolved page extraction gaps; it is never an overall screening result.
 
@@ -60,6 +60,8 @@ All resources are scoped to the assessment. Evidence, trace and artifact IDs fro
 | Endpoint under `/assessments/{id}` | Purpose |
 | --- | --- |
 | GET `/extraction` | Latest extraction and full page manifest; optional run_id reads an earlier version |
+| GET `/extraction/status` | Whether the current extraction is outdated for the current settings, and progress of a running extraction |
+| GET `/extraction/text` | Plain-text reading of an extraction, page by page, with page status and run warnings; optional run_id |
 | POST `/extractions` | Create a new extraction version and invalidate downstream state |
 | GET `/evidence` | Paginated/page-filtered evidence listing |
 | GET `/evidence/search?q=...` | FTS5 search in current extraction; itself records a tool trace |

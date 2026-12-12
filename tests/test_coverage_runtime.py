@@ -149,3 +149,90 @@ with span(store.evidence,os.environ['TRACE_TEST_ID'],'hard_stop',{'input':'prese
         assert detail['input']['input']=='preserved'
         assert detail['steps'][0]['name']=='before_hard_stop'
         assert detail['output']['status']=='interrupted'
+
+
+def test_answer_split_over_two_tool_calls_is_merged_not_rejected(tmp_path, monkeypatch):
+    import anthropic
+    store, settings, assessment_id = setup_report(tmp_path)
+    settings.anthropic_api_key = "test-key"
+    run_id = extract(store, settings, assessment_id)
+    requests = []
+    def respond(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if request.url.path.endswith("count_tokens"):
+            return httpx.Response(200, json={"input_tokens": 1000})
+        units = json.loads(payload["messages"][0]["content"])["units"]
+        output = Reviewer().review(units).model_dump()
+        half = len(output["items"]) // 2
+        calls = [{"items": output["items"][:half], "sections": output["sections"]},   # first part of the answer
+                 {"items": output["items"][half:], "sections": []},                   # the rest
+                 {"items": [], "sections": []}]                                       # a stray empty call
+        content = [{"type": "tool_use", "id": f"tool_{i}", "name": "record_coverage", "input": c} for i, c in enumerate(calls)]
+        return httpx.Response(200, json={"id": "msg_test", "type": "message", "role": "assistant", "model": "claude-haiku-5-5", "content": content, "stop_reason": "tool_use", "stop_sequence": None, "usage": {"input_tokens": 1000, "output_tokens": 500}})
+    real_client = anthropic.Anthropic
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kwargs: real_client(**kwargs, http_client=httpx.Client(transport=httpx.MockTransport(respond))))
+    run_coverage(store, settings, assessment_id, run_id)
+    assert requests[1]["tool_choice"]["disable_parallel_tool_use"] is True
+    assert coverage_summary(store, assessment_id)["run"]["status"] in {"completed", "partial"}
+    assert not coverage_summary(store, assessment_id)["pending_evidence_ids"]
+    trace = next(t for t in store.evidence.traces(assessment_id) if t["name"] == "haiku_coverage_batch")
+    assert any(s["name"] == "merged_tool_calls" for s in store.evidence.trace(assessment_id, trace["id"])["steps"])
+
+
+def test_answer_cut_off_at_output_limit_splits_batch_until_it_fits(tmp_path):
+    from bursa.coverage import OutputTooLong
+    store, settings, assessment_id = setup_report(tmp_path)
+    run_id = extract(store, settings, assessment_id)
+
+    class ShortOutput(Reviewer):
+        def review(self, units):
+            if len(units) > 2:
+                self.calls.append(units)
+                raise OutputTooLong("cut off")
+            return super().review(units)
+
+    reviewer = ShortOutput()
+    run_coverage(store, settings, assessment_id, run_id, reviewer)
+    summary = coverage_summary(store, assessment_id)
+    assert summary["batches"] and all(b["status"] == "completed" for b in summary["batches"])
+    assert not summary["pending_evidence_ids"]
+    assert max(len(c) for c in reviewer.calls if len(c) <= 2) <= 2
+
+
+def test_coverage_scope_skips_docling_duplicates_and_repeated_headers():
+    from bursa.coverage import coverage_scope
+    def el(i, page, source, text, kind="paragraph", **extra):
+        return {"id": i, "page": page, "source": source, "text": text, "kind": kind, **extra}
+    elements = [
+        el("d1", 1, "docling", "Revenue from the sale of beer and stout grew by 5% to RM2.8 billion."),
+        el("n1", 1, "pdfplumber", "Revenue from the sale of beer"),                        # Docling has it
+        el("n2", 1, "pdfplumber", "Rental income from the Petaling Jaya warehouse"),       # Docling missed it
+        el("n3", 2, "pdfplumber", "Revenue on a page Docling did not cover"),              # no Docling on page 2
+        *[el(f"h{p}", p, "pdfplumber", f"ESG Review {p}") for p in range(3, 8)],           # header on 5 pages
+        *[el(f"r{p}", p, "docling", "Revenue") for p in range(3, 6)],                     # only 3 pages: kept
+    ]
+    in_scope, excluded = coverage_scope(elements)
+    kept = {e["id"] for e in in_scope}
+    assert excluded["n1"][0] == "excluded_duplicate"
+    assert {"d1", "n2", "n3", "r3", "r4", "r5"} <= kept
+    assert all(excluded[f"h{p}"][0] == "excluded_furniture" for p in range(3, 8))
+
+
+def test_excluded_elements_count_as_accounted_for_and_context_is_a_tier(tmp_path):
+    store, settings, assessment_id = setup_report(tmp_path, financial_pdf(page_count=6))
+    run_id = extract(store, settings, assessment_id)
+
+    class ContextReviewer(Reviewer):
+        def review(self, units):
+            out = super().review(units)
+            for item in out.items[::2]:
+                item.classification = "context"
+            return out
+
+    run_coverage(store, settings, assessment_id, run_id, ContextReviewer())
+    summary = coverage_summary(store, assessment_id)
+    classes = {i["classification"] for i in summary["items"]}
+    assert "context" in classes and "excluded_furniture" in classes   # "Financial year 2026. Physical page N." repeats on 6 pages
+    assert summary["excluded_elements"] > 0 and not summary["pending_evidence_ids"]
+    assert summary["reviewed_elements"] + summary["excluded_elements"] == summary["total_elements"]

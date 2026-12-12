@@ -8,7 +8,7 @@ export type PageInfo = { page: number; rotation: number; width: number; height: 
 export type Extraction = { id: string; backend: string; status: string; element_count: number; artifact_id: string; warnings: string[]; pages: PageInfo[] }
 export type Coverage = {
   run: { id: string; status: string; error: string | null; model: string; prompt_version: string } | null;
-  total_elements: number; reviewed_elements: number; pending_evidence_ids: string[];
+  total_elements: number; reviewed_elements: number; excluded_elements?: number; pending_evidence_ids: string[];
   complete_first_pass: boolean; screening_ready: boolean; note: string;
   page_gaps: PageInfo[];
   items: { evidence_id: string; classification: string; reason: string }[];

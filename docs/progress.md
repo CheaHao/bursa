@@ -1,20 +1,20 @@
 # POC implementation progress
 
-Updated: 11 December 2026 (Asia/Kuala_Lumpur).
+Updated: 12 December 2026 (Asia/Kuala_Lumpur).
 
-**Current state: M1 and M2 completed; M3 implemented and controlled tests passed, with live Haiku validation blocked by missing API configuration. M4-M6 not started.** New assessments extract real evidence, expose exact source positions and record per-node input/process/output traces. M3 does not silently substitute mocked model coverage. The income investigator and business-income calculation remain placeholders. See [implementation plan](implementation-plan.md) and [observability/evidence contract](observability-and-evidence.md).
+**Current state: M1 and M2 completed; M3 in live validation on the first real report after fixes to extraction and coverage batching. M4-M6 not started.** New assessments extract real evidence, expose exact source positions and record per-node input/process/output traces. M3 does not silently substitute mocked model coverage. The income investigator and business-income calculation remain placeholders. See [implementation plan](implementation-plan.md) and [observability/evidence contract](observability-and-evidence.md).
 
 ## Status and next action
 
 Allowed milestone statuses: **Not started / In progress / Blocked / Done**. Mark Done only when the milestone acceptance checks pass; record commands/results and relevant artifacts. A checked implementation task is not proof that its entire milestone is complete.
 
-**Next action:** configure ANTHROPIC_API_KEY locally, restart and resume M3 for live Haiku validation on selected public reports. Until then, extraction, search, source highlighting and trace inspection are available. Do not begin M4/M5 automatically under this milestone request.
+**Next action:** restart the backend, re-extract the 152-page test report (picks up the page 37/148 fixes) and run coverage with prompt v3; repeat the relevant/uncertain sample check against the v2 results. Do not begin M4/M5 automatically under this milestone request.
 
 | ID | Milestone | Status | Verification evidence |
 | --- | --- | --- | --- |
 | M1 | Local application and LangGraph skeleton | Done | 7 backend tests, frontend build and 1 real-browser test passed; details below |
 | M2 | PDF extraction and source highlighting | Done | Real Docling smoke checks; geometry/integrity/versioning tests; evidence browser test |
-| M3 | Search index, document mapping and coverage | Blocked | Implementation and controlled tests pass, including 200 pages; live Haiku validation needs ANTHROPIC_API_KEY |
+| M3 | Search index, document mapping and coverage | In progress | Controlled tests pass, including 200 pages. Live run on a 152-page report: batches 1–10 completed; failures at batches 6 and 11 fixed (see design decisions §10.2); completion not yet confirmed |
 | M4 | Investigator subgraph and screening tools | Not started | None |
 | M5 | Human review, ledgers and calculation | Not started | None |
 | M6 | Dossier, execution timeline and end-to-end validation | Not started | None |
@@ -136,6 +136,8 @@ Verification evidence (2026-12-11): a read-only Python documentation check passe
 | Workflow | LangGraph, six main stages, Agent/Tools investigation subgraph |
 | Persistence/search | SQLite application data, SQLite graph checkpoints, FTS5; no vector database |
 | Verification | Mocked tests plus explicit live model evaluations; uncertainties stay visible |
+| Upload metadata (2026-12-12) | Company and financial year end only; currency and scale come from each figure's context. Reason: one report-wide value was unused and wrong for mixed-scale reports. No milestone impact |
+| Extraction limits (2026-12-12) | Docling time limit configurable, default 3600 s, partial results warned. Reason: 600 s silently dropped a third of a 152-page report. Impact: longer M2 runs on large reports |
 
 Record future changes here with date, reason and impact on milestones. Keep application decisions separate from changes to regulatory interpretation.
 
@@ -148,10 +150,13 @@ Record future changes here with date, reason and impact on milestones. Keep appl
 | 2026-12-11 | Implemented M1 backend/frontend, graph/subgraph, SQLite persistence, review API, dependency locks and Windows startup scripts | M1 acceptance passed: 7 backend tests, frontend build and 1 Chromium smoke test |
 | 2026-12-11 | Implemented M2 extraction/source viewer and M3 search, bounded coverage, live SDK integration and persistent input/process/output tracing | 22 backend tests passed; real Docling smoke checks and evidence Chromium acceptance passed; live Haiku validation blocked by missing key |
 | 2026-12-11 | Verified node IO, reviewer resume inputs, provider-compatible strict schemas, hash integrity and documentation links | Frontend build, 22 backend tests, both browser suites and 42 local documentation links/anchors checked |
+| 2026-12-12 | First real-report run (152 pages). Fixed: Docling time limit and partial-result warning, text inside pictures, layout boxes reported as tables, overwritten page reasons, blank-page warnings, multi-call and cut-off coverage answers. Added readable text export, extraction status/progress, trace tree view; removed currency/units from upload | 30 backend tests passed and frontend type-check passed. Browser suites not re-run. Decisions in design decisions §10 |
+| 2026-12-12 | Checked live coverage results (v2 prompt): no income disclosures missed; relevant/uncertain mostly noise; 65% of units duplicated. Added coverage scope (duplicates, page furniture), context tier and prompt v3 | 32 backend tests and frontend type-check passed. Scope rules cut test-report units from 11,727 to 2,643 (measured without model calls). v3 precision not yet measured; needs re-run |
 
 ## Open inputs and limitations
 
 - Anthropic API access is needed to validate M3 live. Configure ANTHROPIC_API_KEY in the project-root .env (next to .env.example); never paste secrets into this tracker.
 - Representative English digital reports and adjudicated financial examples have not yet been selected.
+- Known extraction limitations from the first real report are listed in design decisions §10.7.
 - Synthetic geometry and real Docling smoke checks have been measured as above. Broader real-report accuracy and live model quality/cost remain unmeasured.
 - Detailed accounting mappings and rule-specific applicability must be reviewed for affected cases; do not resolve them by guessing.

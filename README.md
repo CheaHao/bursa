@@ -41,7 +41,7 @@ Docling uses the downloaded local layout/table models in `.cache/docling`. OCR i
 4. Open **Processing trace**, select any step (nested steps are indented under their parent) and inspect **Input / Process / Output**, timing, status, model usage and referenced artifacts. Failed, blocked and interrupted attempts remain visible.
 5. Without an API key, the assessment stops at **needs configuration** after extraction. Search, source viewing and trace inspection still work. Set the key in `.env`, restart the backend and select **Resume workflow** to continue coverage from the checkpoint.
 6. With Haiku configured, inspect batch results, the per-element review ledger and evidence-anchored navigation map. Completed batches are cached for identical inputs; missing model IDs or extraction gaps prevent a complete first pass.
-7. **New extraction version** preserves old observations, invalidates current coverage/result references and moves the graph back to coverage. Resume explicitly. Previous review approval is not reused.
+7. **Re-extract document** preserves old observations, invalidates current coverage/result references and moves the graph back to coverage. Resume explicitly. Previous review approval is not reused.
 
 The first-pass document map/classification is not a business-income decision. Node 4's income investigator is still a placeholder and no ratio can be asserted until later milestones. No fallback model is silently substituted when Haiku is unavailable.
 
