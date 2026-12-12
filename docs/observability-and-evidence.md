@@ -1,0 +1,74 @@
+# Observability and evidence traceability
+
+Implemented for M2/M3, 11 December 2026. This is a local POC, not a production audit service. See [progress](progress.md) for live-model validation status.
+
+## What every executed node records
+
+Every node invocation creates a distinct persisted span; retries and resumed nodes are additional records, not replacements. A workflow-execution record groups a run, with child records for nodes, extraction, coverage batches, model calls, investigator tools and reviewer source annotations.
+
+| Part | Recorded data |
+| --- | --- |
+| Input | Exact JSON or immutable record references; assessment/thread ID; original PDF hash/version/metadata; extraction or coverage run IDs |
+| Process | Timestamped intermediate steps, page results, cache reuse, parser progress/fallbacks, token counting, retries, validation and persistence operations |
+| Output | Exact returned JSON or versioned output references; failures and interruptions have explicit output records too |
+| Execution | Name/category, parent record, status, start/end time, duration and OpenTelemetry trace/span IDs |
+| Artifacts | Local JSON artifacts with SHA-256 and byte length; reads check integrity |
+
+Open **Processing trace** in the assessment workspace, select a step, then inspect **Input**, **Process** (one summary line per event; click to see the full data), **Output** and the technical IDs & metadata. Referenced artifacts have inspection links. Inputs containing the PDF itself use its preserved document reference and hash rather than duplicating PDF bytes in JSON.
+
+Model traces preserve the actual system prompt, messages, tool schema, model name, prompt version, token-count process, raw response artifact and validated output. API keys/authorization headers are excluded. Usage and estimated cost are recorded when returned; estimates are not invoices. If a process dies before usage is recorded, the interrupted output says actual usage may be unknown. Retention of local request/response artifacts means report content remains inspectable in the POC data directory.
+
+Trace statuses include running, completed, paused, blocked, failed and interrupted. A blocked model call is not completed coverage. Startup recovery marks unfinished spans explicitly interrupted and preserves inputs and existing process steps. Persisted records are correlated with OpenTelemetry IDs; no external tracing service or collector is required or configured by this implementation.
+
+## Document-to-value lineage
+
+```text
+Original PDF hash and document version
+  -> extraction run (parser/model-package versions, configuration, raw output)
+  -> physical page manifest (dimensions, rotation, CropBox/origin, extraction status)
+  -> evidence ID (text/table/cell/value, native or Docling provenance)
+  -> bounding box and contextual headers/units
+  -> first-pass coverage result and document-map proposal
+```
+
+Fine numeric positions use native text geometry where available. Tables and their cells retain source relationships; source context includes row labels, column labels and nearby disclosures. One evidence item can have multiple page regions. Printed page labels remain null unless actually established; physical PDF pages are one-based. Coordinates are normalized in the original displayed-page orientation and account for CropBox offsets; viewer rotation/zoom is applied separately.
+
+The PDF viewer highlights the selected value in amber and contextual evidence in blue. Missing/coarse geometry is labelled. A reviewer may drag a region and save text plus rationale; this becomes a distinct reviewer-supplied record, not an automatic extraction or completion of model coverage. The system does not infer financial classification merely from a highlighted number.
+
+Original-PDF and artifact reads check hashes. This detects changed files; it does not provide production-grade immutable storage or protection against someone modifying the local database and files together.
+
+## Extraction versions and coverage
+
+**New extraction version** creates a new run and preserves earlier evidence and raw artifacts. Search defaults to the latest extraction. Previous evidence IDs remain readable. New extraction invalidates current coverage/result references and moves the graph back to coverage; it does not reuse old review approval for a new evidence version.
+
+Every physical page has a status. Digital text, blank pages, partial extraction, image regions, unsupported scans and failures remain distinct. Docling failure produces an explicit native fallback warning and partial status rather than silently claiming full layout extraction.
+
+Coverage reviews every extracted coverable element in bounded batches. Numeric tokens/cells are retained as source observations without duplicating them as independent first-pass obligations when their parent text/table is already reviewed. Large tables are divided into row-oriented units with repeated headers. Missing unit responses remain unreviewed; duplicate/unknown IDs are rejected. Successful batches are cached only for identical extraction, input, prompt and model configuration. Failure of a later batch does not erase earlier outputs.
+
+The document map is an evidence-anchored LLM proposal. Existing IDs prove source anchoring, not correct interpretation. Relevant and uncertain content still needs the later investigator and human review. A complete first pass requires all review units and no unresolved page extraction gaps; it is never an overall screening result.
+
+## Missing API configuration
+
+Without ANTHROPIC_API_KEY, extraction and search work, but coverage records a blocked model span and the assessment shows **needs configuration**. Configure the key locally, restart the backend, then select **Resume workflow**. The graph resumes coverage using the preserved extraction and any completed batches. There is no automatic fallback to an unlabelled mock model.
+
+The later income investigator and business-income calculation remain outside M2/M3. Existing M1 mock assessments retain their mock mode; new assessments use evidence mode by default.
+
+## Local inspection APIs
+
+All resources are scoped to the assessment. Evidence, trace and artifact IDs from another assessment return 404.
+
+| Endpoint under `/assessments/{id}` | Purpose |
+| --- | --- |
+| GET `/extraction` | Latest extraction and full page manifest; optional run_id reads an earlier version |
+| POST `/extractions` | Create a new extraction version and invalidate downstream state |
+| GET `/evidence` | Paginated/page-filtered evidence listing |
+| GET `/evidence/search?q=...` | FTS5 search in current extraction; itself records a tool trace |
+| GET `/evidence/{evidence_id}` | Evidence and contextual source records |
+| POST `/evidence/manual` | Save a reviewer region, text and rationale |
+| GET `/coverage` | Batch status, element ledger, page gaps and proposed document map |
+| GET `/traces` | Execution records with timing/status/parent relationships |
+| GET `/traces/{trace_id}` | Input, process steps, output and usage metadata |
+| GET `/artifacts/{artifact_id}` | Integrity-checked artifact metadata and JSON content |
+| GET `/document` | Integrity-checked original PDF |
+
+The coverage prompt/schema is versioned in code. Deterministic tests exercise schema violations, missing IDs, restarts, batch caching, a 200-page synthetic report and the actual Anthropic SDK request contract through a fake HTTP transport. Live model quality cannot be inferred from those tests; it needs a configured key and adjudicated report examples.

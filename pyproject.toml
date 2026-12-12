@@ -1,0 +1,30 @@
+[project]
+name = "bursa-screening-poc"
+version = "0.1.0"
+description = "Local business-income screening proof of concept"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.128,<1",
+    "uvicorn>=0.34,<1",
+    "pydantic-settings>=2.7,<3",
+    "python-multipart>=0.0.20,<1",
+    "langgraph>=1.0.10,<2",
+    "langgraph-checkpoint-sqlite>=3.0.1,<4",
+    "docling>=2.60,<3",
+    "pdfplumber>=0.11,<1",
+    "anthropic>=0.80,<1",
+    "opentelemetry-sdk>=1.30,<2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "httpx>=0.28,<1", "reportlab>=4.4,<5"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/bursa"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
