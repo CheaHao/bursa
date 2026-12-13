@@ -207,6 +207,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         get_record(assessment_id)
         return coverage_summary(app.state.store, assessment_id)
 
+    @app.get("/assessments/{assessment_id}/investigation")
+    def investigation_state(assessment_id: str):
+        get_record(assessment_id)
+        from bursa.investigation import summary
+        return summary(app.state.store, assessment_id)
+
     @app.get("/assessments/{assessment_id}/traces")
     def traces(assessment_id: str):
         get_record(assessment_id)

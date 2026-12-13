@@ -1,21 +1,21 @@
 # POC implementation progress
 
-Updated: 12 December 2026 (Asia/Kuala_Lumpur).
+Updated: 13 December 2026 (Asia/Kuala_Lumpur).
 
-**Current state: M1, M2 and M3 completed; adjudicated evaluation of coverage is deferred to M6. M4-M6 not started.** New assessments extract real evidence, expose exact source positions and record per-node input/process/output traces. M3 does not silently substitute mocked model coverage. The income investigator and business-income calculation remain placeholders. See [implementation plan](implementation-plan.md) and [observability/evidence contract](observability-and-evidence.md).
+**Current state: M1–M4 completed; adjudicated evaluation of coverage is deferred to M6. M5–M6 not started.** New assessments extract real evidence, expose exact source positions and record per-node input/process/output traces. M3 does not silently substitute mocked model coverage. The M4 investigator proposes income facts, classifications and a provisional ratio for review; the reviewed calculation (M5) is not built, so no screening result is produced. See [implementation plan](implementation-plan.md) and [observability/evidence contract](observability-and-evidence.md).
 
 ## Status and next action
 
 Allowed milestone statuses: **Not started / In progress / Blocked / Done**. Mark Done only when the milestone acceptance checks pass; record commands/results and relevant artifacts. A checked implementation task is not proof that its entire milestone is complete.
 
-**Next action:** restart the backend, re-extract the 152-page test report (picks up the page 37/148 fixes) and run coverage with prompt v3; repeat the relevant/uncertain sample check against the v2 results. Do not begin M4/M5 automatically under this milestone request.
+**Next action:** if approved (it costs money), run the investigator live on one report with its financial statements and review its proposals. Do not begin M5 automatically.
 
 | ID | Milestone | Status | Verification evidence |
 | --- | --- | --- | --- |
 | M1 | Local application and LangGraph skeleton | Done | 7 backend tests, frontend build and 1 real-browser test passed; details below |
 | M2 | PDF extraction and source highlighting | Done | Real Docling smoke checks; geometry/integrity/versioning tests; evidence browser test |
 | M3 | Search index, document mapping and coverage | Done | Controlled tests pass, including 200 pages. Live runs on two reports (152 and 137 pages) accounted for every element; furniture rule fixed (`scope-v2`) and undecodable pages flagged after the scoring. 37 backend tests and both browser suites passed (2026-12-13). Adjudicated evaluation deferred to M6 |
-| M4 | Investigator subgraph and screening tools | Not started | None |
+| M4 | Investigator subgraph and screening tools | Done | Scripted acceptance test passes: follows Note 28 from page 1 to page 7, finds and resolves a RM30k difference from the continuation page, and pauses for the undisclosed cinema share of rent. 44 backend tests, frontend type-check and build, and both browser suites passed (2026-12-13). No live Haiku run yet |
 | M5 | Human review, ledgers and calculation | Not started | None |
 | M6 | Dossier, execution timeline and end-to-end validation | Not started | None |
 
@@ -99,15 +99,18 @@ Adjudicated evaluation is deferred to M6, by decision (2026-12-13): no agreed an
 
 ## M4. Investigator subgraph and tools
 
-- [ ] Connect Haiku to the Agent/Tools loop and persist case state.
-- [ ] Implement evidence, note lookup, policy, proposal, reconciliation and provisional-calculation tools.
-- [ ] Add targeted native re-extraction and clarification drafts without external sending.
-- [ ] Validate schemas/source IDs; implement retries, bounded context and 60-turn session limit.
-- [ ] Demonstrate distant-note investigation, discrepancy resolution and missing-evidence pause.
+- [x] Connect Haiku to the Agent/Tools loop and persist case state (`inv_sessions`, `inv_calls`, `inv_records`).
+- [x] Implement evidence, note lookup, policy, proposal, reconciliation and provisional-calculation tools (20 tools, `backend/bursa/investigation.py`; policies in `backend/bursa/policies.py`).
+- [x] Add targeted native re-extraction and clarification drafts without external sending.
+- [x] Validate schemas/source IDs; implement retries, bounded context and 60-turn session limit.
+- [x] Demonstrate distant-note investigation, discrepancy resolution and missing-evidence pause (`tests/test_investigation.py`, fixture `investigation_pdf`).
+- [x] Investigation view in the interface: status and paused reason, questions, facts with links to the PDF, classifications, denominator, references, reconciliations, contradictions, unsent drafts, provisional ratio and every tool call.
 
 Acceptance: agent chooses investigation actions and records evidence-backed proposals; gaps remain unresolved rather than fabricated.
 
-Dependencies: M3; policy definitions seeded from existing reference. Verification: not run.
+Dependencies: M3; policy definitions seeded from existing reference.
+
+Verification (2026-12-13): `uv run pytest -q tests` 44 passed; `tsc --noEmit` and `vite build` passed. Tests cover the scripted acceptance run through the real graph and API; rejection of unknown, other-assessment and older-extraction evidence IDs, amounts not printed in the cited figure, invalid arguments, unknown policies and company-only denominator parts; review-required policies kept out of the provisional numerator; the turn-limit pause; restart without a repeat model call; two transient retries and the tool request through the real SDK with a fake HTTP transport; and stale proposals hidden after re-extraction. The model in these tests is scripted: live Haiku investigation quality and cost are not measured. Both browser suites passed afterwards (mock workflow 1/1, evidence 1/1). Decisions in design decisions §11.
 
 ## M5. Human review, ledgers and calculation
 
@@ -172,6 +175,12 @@ Record future changes here with date, reason and impact on milestones. Keep appl
 | 2026-12-12 | Checked live coverage results (v2 prompt): no income disclosures missed; relevant/uncertain mostly noise; 65% of units duplicated. Added coverage scope (duplicates, page furniture), context tier and prompt v3 | 32 backend tests and frontend type-check passed. Scope rules cut test-report units from 11,727 to 2,643 (measured without model calls). v3 precision not yet measured; needs re-run |
 | 2026-12-13 | Second real-report run failed at batch 33: the model answered for part 2 of a table whose part 2 was in the next batch. Answers for units not in the batch are now discarded and traced instead of failing the run. Cause fixed: the packer keeps all parts of an element in one batch, and halved requests split at element boundaries | 36 backend tests passed. On the Heineken data, tables split across batches went from 3 to 0 (45 batches either way, measured without model calls). Decisions in design decisions §10.2 and §10.7 |
 | 2026-12-13 | Reviewed the second run's coverage scope: 44% duplicates, 33% page furniture, 24% reviewed; no income words excluded. Documented why both readers are needed, what extraction outputs and how elements reach the model; recorded near-duplicate and continuation-heading issues | Figures measured read-only from the local database. Design decisions §10.6–§10.8 |
+| 2026-12-13 | Live run failed with HTTP 404 "model: claude-haiku-5-5.": a full stop at the end of ANTHROPIC_MODEL in the local .env. Fixed the line; model names are now checked when settings load, so a typo stops the backend at startup with a clear message | 58 backend tests passed |
+| 2026-12-13 | Layered checks against wrong classifications: word check on permissible labels, evidence required for every classification, audited figures first with the company's Shariah disclosure as a one-way cross-check (`compare_with_disclosure`), ratio range while decisions are pending, and a second independent check after each round (Claude Haiku 5.5, by decision; first built with Opus 5.5) that changes classifications it disagrees with, flagged for the reviewer and subject to the same rules; prompt v4 | 57 backend tests, type-check and build passed. Not yet run live. Design decisions §11.10 |
+| 2026-12-13 | Second live investigation (Heineken): 4 figures, totals matched, ~US$0.06; but revenue classified twice (permissible, then alcohol) gave a wrong 0% ratio, and repeated reads continued. Added one classification per figure, no ratio while classifications conflict, a per-turn to-do list, refusal of a third identical read, and a finish check; prompt v3 | 49 backend tests, type-check and build passed. Not yet re-run live. Design decisions §11.9 |
+| 2026-12-13 | First live investigation (Heineken): finished in 30 turns, ~US$0.05, provisional ratio 99.7% from the company's own disclosure; but 12 facts for 4 figures and repeated reads. Added one-fact-per-figure refusal, reading log, policy index, superseded calculations, prompt v2; rebuilt the Investigation view around a summary and one figures table | 46 backend tests, type-check and build passed. Not yet re-run live. Design decisions §11.8 |
+| 2026-12-13 | First live run failed at the first investigator turn: HTTP 400 "compiled grammar is too large" with 20 strict tools. Investigator tools now sent without strict mode; Pydantic still validates every call | 7 investigator tests passed; live API not yet confirmed. Design decisions §11.7 |
+| 2026-12-13 | Implemented M4: Haiku investigator subgraph with 20 validated tools, case state in SQLite, versioned SC policies, provisional ratio kept apart from results, investigation API and view | 44 backend tests, type-check and build passed; scripted acceptance passed; both browser suites passed. No live model run. Design decisions §11 |
 | 2026-12-13 | Scored the Bank Islam report (first 137 pages) against a draft answer list: 17 of 19 found; both misses caused by the furniture rule excluding figures. Fixed the rule (`scope-v2`) and flagged pages with undecodable font codes. No model re-run, by decision. M3 marked done; adjudicated evaluation deferred to M6 | 37 backend tests passed; both reports re-measured without model calls; both browser suites passed (mock workflow 1/1, evidence 1/1). Design decisions §10.1, §10.6, §10.7 |
 
 ## Open inputs and limitations

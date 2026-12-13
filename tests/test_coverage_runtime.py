@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import httpx
 import pytest
+from bursa import investigation
 from fastapi.testclient import TestClient
 
 from bursa.app import create_app
@@ -43,6 +44,7 @@ def test_blocked_graph_resumes_with_extraction_cache_and_all_node_io(tmp_path, m
     # failed graph node in a completely new application.
     reviewer = Reviewer()
     monkeypatch.setattr(HaikuReviewer,"review",lambda self,units: reviewer.review(units))
+    monkeypatch.setattr(investigation.HaikuInvestigator,"turn",lambda self,content: [{"name":"finish","input":{"outcome":"ready_for_review","summary":"Fixture has no further income to check."}}])
     with TestClient(create_app(settings)) as client:
         assert client.post(f"/assessments/{assessment_id}/run").status_code == 202
         paused = wait(client,assessment_id,"ready_for_review")

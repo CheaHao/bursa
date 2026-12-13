@@ -51,7 +51,13 @@ The document map is an evidence-anchored LLM proposal. Existing IDs prove source
 
 Without ANTHROPIC_API_KEY, extraction and search work, but coverage records a blocked model span and the assessment shows **needs configuration**. Configure the key locally, restart the backend, then select **Resume workflow**. The graph resumes coverage using the preserved extraction and any completed batches. There is no automatic fallback to an unlabelled mock model.
 
-The later income investigator and business-income calculation remain outside M2/M3. Existing M1 mock assessments retain their mock mode; new assessments use evidence mode by default.
+The investigator (M4) needs the same key; without it the investigation node records a blocked model span and the assessment shows **needs configuration**. The business-income calculation (M5) is not built. Existing M1 mock assessments retain their mock mode; new assessments use evidence mode by default.
+
+## Investigation records
+
+Each investigation round is one session (`inv_sessions`: status, turns, paused reason, the reviewer's note). Each model turn is a `haiku_investigator_turn` model span holding the full request and the saved response artifact; each requested tool call is stored in `inv_calls` before it runs and traced as a `tool` span with its input and result or refusal. A restarted node runs saved calls without asking the model again. Proposals are rows in `inv_records`, tied to the extraction run and the call that made them; re-running a call does not create a second record. Proposals from an older extraction are kept but hidden from the agent and the view.
+
+After a session closes, the second check runs once as the `investigator.verify` node. Its model call is a `verifier_check` model span with the full request and the saved response artifact. Each verdict is an `inv_records` row of kind `verification` (agree, disagree, cannot_tell, not_checked), and the run itself is a `verification_run` row (completed, failed or skipped, with the error or reason). Comparisons with the company's own Shariah disclosure are rows of kind `disclosure_check` (matched or differs). Every income figure records its `source_kind`: audited financial statements, notes, the company's Shariah disclosure, or elsewhere in the report.
 
 ## Local inspection APIs
 
@@ -68,6 +74,7 @@ All resources are scoped to the assessment. Evidence, trace and artifact IDs fro
 | GET `/evidence/{evidence_id}` | Evidence and contextual source records |
 | POST `/evidence/manual` | Save a reviewer region, text and rationale |
 | GET `/coverage` | Batch status, element ledger, page gaps and proposed document map |
+| GET `/investigation` | Investigation sessions, the second check's latest run and verdicts, every tool call with its input and result, proposals for the current extraction (questions, facts, classifications, denominator parts, reference links, reconciliations, contradictions, clarification drafts, provisional calculations), a count of proposals from older extractions, and a fresh provisional calculation |
 | GET `/traces` | Execution records with timing/status/parent relationships |
 | GET `/traces/{trace_id}` | Input, process steps, output and usage metadata |
 | GET `/artifacts/{artifact_id}` | Integrity-checked artifact metadata and JSON content |

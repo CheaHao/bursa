@@ -4,17 +4,18 @@ import { request } from './api'
 import { TraceInspector } from './TraceInspector'
 import { PdfSourceViewer } from './PdfSourceViewer'
 import { CoverageBar } from './ReportOverview'
+import { InvestigationView, sessionText } from './InvestigationView'
 import { ExtractionSummary, PagesView, ReviewView, SearchView, useEvidenceData } from './Views'
 import type { Evidence } from './evidence-types'
 
-type View = 'overview' | 'pages' | 'search' | 'review' | 'trace'
+type View = 'overview' | 'pages' | 'search' | 'review' | 'investigation' | 'trace'
 
 type Assessment = {
   id: string; filename: string; sha256: string; status: string; stage: string; review_round: number;
   thread_id: string; error: string | null;
   mode: 'mock' | 'evidence'; latest_extraction_id: string | null;
   metadata: { issuer: string; fiscal_year_end: string; currency?: string | null; unit?: string | null };
-  pending_review: { message: string } | null;
+  pending_review: { message: string; investigation?: { status: string; paused_reason: string | null; turns: number } } | null;
   result: { screening_result: string; message: string; ratio: null } | null;
 }
 type Event = { id: number; stage: string; message: string; created_at: string }
@@ -134,7 +135,8 @@ export function App() {
   const gaps = data.extraction ? data.extraction.pages.filter(p => !['successful', 'blank'].includes(p.status)).length : null
   const views: [View, string, string | null][] = evidenceMode
     ? [['overview', 'Overview', assessment?.status === 'ready_for_review' ? 'Action' : null], ['pages', 'Pages', gaps ? `${gaps} gaps` : null], ['search', 'Search', null],
-       ['review', 'Model review', data.coverage?.run ? data.coverage.run.status : null], ['trace', 'Trace', null]]
+       ['review', 'Model review', data.coverage?.run ? data.coverage.run.status : null],
+       ['investigation', 'Investigation', assessment?.pending_review?.investigation ? sessionText(assessment.pending_review.investigation.status) : null], ['trace', 'Trace', null]]
     : [['overview', 'Overview', assessment?.status === 'ready_for_review' ? 'Action' : null], ['trace', 'Trace', null]]
   const canRun = !!assessment && ['uploaded', 'interrupted', 'failed', 'needs_configuration'].includes(assessment.status)
 
@@ -145,13 +147,13 @@ export function App() {
       <label>Financial report<input name="file" type="file" accept="application/pdf,.pdf" required/><span className="hint">PDF up to 50 MB. The original file is kept unchanged.</span></label>
       <button disabled={busy} type="submit">{busy ? 'Working…' : 'Create assessment'}</button>
     </form>
-    <p className="hint about">{mockMode ? 'This backend runs the preserved M1 mock workflow.' : <>Extraction and search run on this computer. Haiku reviews the report when an API key is set{health && !health.model_calls_enabled ? '; no key is configured' : ''}. Income investigation and the ratio calculation are not built yet.</>}</p>
+    <p className="hint about">{mockMode ? 'This backend runs the preserved M1 mock workflow.' : <>Extraction and search run on this computer. Haiku reviews the report when an API key is set{health && !health.model_calls_enabled ? '; no key is configured' : ''}. Haiku then investigates income and proposes findings for you to check. The reviewed ratio calculation is not built yet.</>}</p>
   </section>
 
   const overview = assessment && <section className="view">
     <p className="file-line">Report file: <strong>{assessment.filename}</strong></p>
     {assessment.error && <p className="error" role="alert">{assessment.error}</p>}
-    {assessment.status === 'ready_for_review' && <section className="panel review"><p className="hint">Your decision is needed (round {assessment.review_round})</p><h2>{assessment.mode === 'mock' ? 'Review the workflow demonstration' : 'Review evidence preparation'}</h2><p>{assessment.pending_review?.message}</p><p className="muted">{assessment.mode === 'mock' ? 'Accepting finishes this mock run.' : 'The income investigator remains a placeholder until M4.'} Acceptance does not approve a company or a financial screening result.</p><label>Review note<textarea value={note} onChange={e => setNote(e.target.value)} maxLength={4000} placeholder="Optional observations"/></label><div className="actions"><button className="secondary" disabled={busy} onClick={() => void review('investigate')}>Request another investigation</button><button disabled={busy} onClick={() => void review('accept')}>{assessment.mode === 'mock' ? 'Accept mock review' : 'Accept evidence review'}</button></div></section>}
+    {assessment.status === 'ready_for_review' && <section className="panel review"><p className="hint">Your decision is needed (round {assessment.review_round})</p><h2>{assessment.mode === 'mock' ? 'Review the workflow demonstration' : 'Review the investigation'}</h2><p>{assessment.pending_review?.message}</p><p className="muted">{assessment.mode === 'mock' ? 'Accepting finishes this mock run.' : <>Check its proposals in <button className="text-button" onClick={() => setView('investigation')}>Investigation</button>. Requesting another investigation sends your note to the investigator.</>} Acceptance does not approve a company or a financial screening result.</p><label>Review note<textarea value={note} onChange={e => setNote(e.target.value)} maxLength={4000} placeholder="Optional observations"/></label><div className="actions"><button className="secondary" disabled={busy} onClick={() => void review('investigate')}>Request another investigation</button><button disabled={busy} onClick={() => void review('accept')}>{assessment.mode === 'mock' ? 'Accept mock review' : 'Accept investigation review'}</button></div></section>}
     {assessment.result && <section className="panel result"><p className="hint">{assessment.mode === 'mock' ? 'Mock run complete' : 'Run complete'}</p><h2>Insufficient evidence</h2><p>{assessment.result.message}</p><p className="muted">No business-income ratio has been calculated.</p></section>}
     <section className="panel"><h3>Workflow</h3>
       <ol className="stepper" aria-label="Workflow stages">{stages.map(([key, title], index) => <li key={key} className={index === currentStage ? 'current' : index < currentStage ? 'past' : ''} aria-current={index === currentStage ? 'step' : undefined}><span aria-hidden="true">{index < currentStage ? '✓' : index + 1}</span>{title}</li>)}</ol>
@@ -187,6 +189,7 @@ export function App() {
         {view === 'pages' && <PagesView assessmentId={assessment.id} data={data} selectedId={selected?.id} onSelect={e => void selectEvidence(e)} onOpenPage={openPage}/>}
         {view === 'search' && <SearchView assessmentId={assessment.id} data={data} selectedId={selected?.id} onSelect={e => void selectEvidence(e)}/>}
         {view === 'review' && <ReviewView data={data} onOpenEvidence={openEvidence}/>}
+        {view === 'investigation' && <InvestigationView key={`inv-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenEvidence={openEvidence}/>}
         {view === 'trace' && <TraceInspector key={`traces-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenPage={evidenceMode ? openPage : undefined}/>}
       </>}
     </main>

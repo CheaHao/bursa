@@ -1,6 +1,8 @@
+import re
 from pathlib import Path
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +20,21 @@ class Settings(BaseSettings):
     bursa_docling_timeout_seconds: float = 3600
     bursa_coverage_batch_chars: int = 36000
     bursa_model_input_limit: int = 50000
+    # Model turns per investigation session before it pauses for review.
+    bursa_investigator_max_turns: int = 60
+    # Second, independent check of classifications and group total income parts (design decisions 11.10).
+    bursa_verifier_enabled: bool = True
+    bursa_verifier_model: str = "claude-haiku-5-5"
+    bursa_verifier_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+
+    @field_validator("anthropic_model", "bursa_verifier_model")
+    @classmethod
+    def model_name(cls, value: str, info) -> str:
+        """Catch typos (a stray dot, quote or space) at startup, not as a 404 halfway through a run."""
+        value = value.strip()
+        if not re.fullmatch(r"claude-[a-z0-9]+(?:-[a-z0-9]+)*", value):
+            raise ValueError(f"{info.field_name.upper()}={value!r} is not a model name like claude-haiku-5-5. Check the .env file in the project root.")
+        return value
 
     @property
     def data_dir(self) -> Path:

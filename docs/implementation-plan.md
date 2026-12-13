@@ -1,6 +1,6 @@
 # Business-income screening POC: implementation plan
 
-Baseline: 11 December 2026. Status: M1 and M2 completed; M3 implementation and controlled tests completed, with live Haiku validation pending API configuration; M4-M6 planned. Track verification and blockers in [progress.md](progress.md). The implemented [observability/evidence contract](observability-and-evidence.md) includes input, process and output records for every executed node and child operation.
+Baseline: 11 December 2026. Status (13 December 2026): M1–M4 completed; M5–M6 planned. Track verification and blockers in [progress.md](progress.md). The implemented [observability/evidence contract](observability-and-evidence.md) includes input, process and output records for every executed node and child operation.
 
 This is the implementation reference. The [six-node workflow](six-node-workflow.md) explains processing behavior; [design decisions](design-decisions.md) explains evidence and provenance; the [SC methodology reference](sc-current-methodology.md) records policy sources and unresolved interpretations.
 

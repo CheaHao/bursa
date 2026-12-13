@@ -22,10 +22,21 @@ class AssessmentState(TypedDict, total=False):
     result: dict
     extraction_run_id: str
     coverage_run_id: str
+    investigation_session_id: str
+    investigation_open: bool
 
 
-def build_graph(store: Store, checkpointer: SqliteSaver, settings=None):
+def build_graph(store: Store, checkpointer: SqliteSaver, settings=None, investigator_factory=None, verifier_factory=None):
     settings = settings or Settings()
+    from bursa import investigation, verification
+
+    def make_investigator(assessment_id):
+        factory = investigator_factory or investigation.HaikuInvestigator
+        return factory(settings, store.evidence, assessment_id)
+
+    def make_verifier(assessment_id):
+        factory = verifier_factory or verification.ModelVerifier
+        return factory(settings, store.evidence, assessment_id)
 
     def traced(name, function):
         def wrapped(state):
@@ -67,32 +78,75 @@ def build_graph(store: Store, checkpointer: SqliteSaver, settings=None):
         return step(state, "map_and_review_coverage", "Mock: coverage placeholder; no claim of page coverage.")
 
     def agent(state):
-        step(state, "investigate_income", "Mock Agent: request placeholder inspection, then request review.", per_round=True)
-        return {"needs_tool": state.get("tools_round", 0) < state["review_round"]}
+        if not real(state):
+            step(state, "investigate_income", "Mock Agent: request placeholder inspection, then request review.", per_round=True)
+            return {"needs_tool": state.get("tools_round", 0) < state["review_round"], "investigation_open": False}
+        assessment_id = state["assessment_id"]
+        step(state, "investigate_income", "Investigator: Haiku chooses tools to find, check and classify income.", per_round=True)
+        record = store.get(assessment_id)
+        prior = [r for r in store.reviews(assessment_id) if r["review_round"] == state["review_round"] - 1]
+        instruction = prior[0]["payload"].get("note", "") if prior else ""
+        session_row = investigation.start_session(store, assessment_id, state["review_round"], record["latest_extraction_id"], instruction)
+        needs_tool = investigation.agent_turn(store, settings, assessment_id, session_row["id"], make_investigator(assessment_id))
+        still_open = investigation.session(store, session_row["id"])["status"] == "running"
+        return {"needs_tool": needs_tool, "investigation_open": still_open, "investigation_session_id": session_row["id"]}
 
     def tools(state):
-        step(state, "investigation_tools", "Mock Tools: placeholder inspection returned; no financial facts generated.", per_round=True)
+        if not real(state):
+            step(state, "investigation_tools", "Mock Tools: placeholder inspection returned; no financial facts generated.", per_round=True)
+            return {"tools_round": state["review_round"], "needs_tool": False}
+        investigation.run_tools(store, settings, state["assessment_id"], state["investigation_session_id"])
         return {"tools_round": state["review_round"], "needs_tool": False}
 
-    investigation = StateGraph(AssessmentState)
-    investigation.add_node("agent", traced("investigator.agent", agent))
-    investigation.add_node("tools", traced("investigator.tools", tools))
-    investigation.add_edge(START, "agent")
-    investigation.add_conditional_edges("agent", lambda state: "tools" if state["needs_tool"] else END)
-    investigation.add_edge("tools", "agent")
-    investigation_graph = investigation.compile()
+    def verify(state):
+        step(state, "investigate_income", "Second check: a separate model reviews each classification and group total income part.", per_round=True)
+        verification.verify_session(store, settings, state["assessment_id"], state["investigation_session_id"], make_verifier(state["assessment_id"]))
+        return {"stage": "investigate_income"}
+
+    def route(state):
+        if state["needs_tool"]:
+            return "tools"
+        if state.get("investigation_open"):
+            return "agent"
+        return "verify" if real(state) and state.get("investigation_session_id") else END
+
+    investigation_flow = StateGraph(AssessmentState)
+    investigation_flow.add_node("agent", traced("investigator.agent", agent))
+    investigation_flow.add_node("tools", traced("investigator.tools", tools))
+    investigation_flow.add_node("verify", traced("investigator.verify", verify))
+    investigation_flow.add_edge("verify", END)
+    investigation_flow.add_edge(START, "agent")
+    investigation_flow.add_conditional_edges("agent", route)
+    investigation_flow.add_edge("tools", "agent")
+    investigation_graph = investigation_flow.compile()
 
     def investigate(state):
-        return investigation_graph.invoke(state)
+        # Case state is in SQLite, so a restarted node continues from the last saved turn.
+        return investigation_graph.invoke(state, {"recursion_limit": settings.bursa_investigator_max_turns * 3 + 10})
 
     def review(state):
         step(state, "human_review", "Waiting for a human workflow decision.", per_round=True)
-        payload = interrupt({
+        request = {
             "assessment_id": state["assessment_id"],
             "review_round": state["review_round"],
             "mode": "evidence" if real(state) else "mock",
-            "message": "Extraction and first-pass coverage are available. Income investigation and financial calculation are not yet implemented; acceptance cannot produce a screening pass." if real(state) else "Review the workflow demonstration. Accept completes the mock; investigate runs another mock round.",
-        })
+            "message": "Review the workflow demonstration. Accept completes the mock; investigate runs another mock round.",
+        }
+        if real(state):
+            session_row = investigation.session(store, state.get("investigation_session_id", "")) or {}
+            status = session_row.get("status", "not_started")
+            request["investigation"] = {"session_id": session_row.get("id"), "status": status, "turns": session_row.get("turns"),
+                                        "paused_reason": session_row.get("paused_reason"), "summary": session_row.get("summary"),
+                                        "second_check": next(({"status": r["status"], **{k: r["data"].get(k) for k in ("flagged", "checked", "error", "reason")}}
+                                                              for r in investigation.records(store, state["assessment_id"], kind="verification_run")
+                                                              if r["data"].get("session_id") == session_row.get("id")), None)}
+            request["message"] = {
+                "ready_for_review": "The investigator has proposals ready. Check them in the Investigation view. Accepting records your decision; the reviewed calculation is built in M5, so no screening pass is produced yet.",
+                "needs_evidence": "The investigator is waiting for evidence the report does not contain. Check its questions and clarification drafts; send it back with a note, or accept to stop here.",
+                "paused_turn_limit": "The investigator reached its turn limit. Review what it found so far, or send it back with a note to continue.",
+                "paused_no_action": "The investigator stopped without choosing an action. Send it back with a note, or accept to stop here.",
+            }.get(status, "Investigation did not produce a session.")
+        payload = interrupt(request)
         decision = ReviewDecision.model_validate(payload)
         if decision.review_round != state["review_round"]:
             raise ValueError("Review round does not match the checkpoint")
@@ -110,7 +164,7 @@ def build_graph(store: Store, checkpointer: SqliteSaver, settings=None):
             "mode": "evidence" if real(state) else "mock",
             "screening_result": "insufficient_evidence",
             "ratio": None,
-            "message": "Evidence preparation and coverage review complete. Income investigation and financial screening remain unimplemented; no business-income ratio can be asserted." if real(state) else "Workflow demonstration complete. Extraction, model investigation and financial screening are not implemented in M1.",
+            "message": "Investigation proposals and the provisional calculation have not been reviewed item by item; reviewed ledgers and the frozen calculation are built in M5. No business-income ratio is asserted." if real(state) else "Workflow demonstration complete. Extraction, model investigation and financial screening are not implemented in M1.",
         }
         step(state, "calculate_and_report", "Mock complete; no ratio or compliance decision calculated.")
         return {"result": result}
@@ -133,10 +187,10 @@ def build_graph(store: Store, checkpointer: SqliteSaver, settings=None):
 
 
 @contextmanager
-def open_graph(store: Store, settings=None):
+def open_graph(store: Store, settings=None, investigator_factory=None, verifier_factory=None):
     connection = sqlite3.connect(store.data_dir / "checkpoints.sqlite3", check_same_thread=False, timeout=30)
     try:
         connection.execute("PRAGMA journal_mode=WAL")
-        yield build_graph(store, SqliteSaver(connection), settings)
+        yield build_graph(store, SqliteSaver(connection), settings, investigator_factory, verifier_factory)
     finally:
         connection.close()
