@@ -202,21 +202,26 @@ def test_answer_cut_off_at_output_limit_splits_batch_until_it_fits(tmp_path):
 
 def test_coverage_scope_skips_docling_duplicates_and_repeated_headers():
     from bursa.coverage import coverage_scope
-    def el(i, page, source, text, kind="paragraph", **extra):
-        return {"id": i, "page": page, "source": source, "text": text, "kind": kind, **extra}
+    def el(i, page, source, text, kind="paragraph", at=(0.5, 0.5), **extra):
+        x, y = at
+        return {"id": i, "page": page, "source": source, "text": text, "kind": kind, "bbox": [x - .05, y - .01, x + .05, y + .01], **extra}
     elements = [
         el("d1", 1, "docling", "Revenue from the sale of beer and stout grew by 5% to RM2.8 billion."),
         el("n1", 1, "pdfplumber", "Revenue from the sale of beer"),                        # Docling has it
         el("n2", 1, "pdfplumber", "Rental income from the Petaling Jaya warehouse"),       # Docling missed it
         el("n3", 2, "pdfplumber", "Revenue on a page Docling did not cover"),              # no Docling on page 2
-        *[el(f"h{p}", p, "pdfplumber", f"ESG Review {p}") for p in range(3, 8)],           # header on 5 pages
+        *[el(f"h{p}", p, "pdfplumber", f"ESG Review {p}", at=(.95, .1)) for p in range(3, 8)],   # sidebar, same place on 5 pages
         *[el(f"r{p}", p, "docling", "Revenue") for p in range(3, 6)],                     # only 3 pages: kept
+        *[el(f"m{p}", p, "docling", f"RM{p}.1 billion", at=(.2, .2)) for p in range(3, 9)],      # figures: never furniture
+        *[el(f"t{p}", p, "docling", "Total Revenue", at=(.1 * p - .2, .3)) for p in range(3, 9)],  # chart label in different places
+        *[{"id": f"x{p}", "page": p, "source": "docling", "text": "Our Business", "kind": "paragraph"} for p in range(3, 9)],  # no position: kept
     ]
     in_scope, excluded = coverage_scope(elements)
     kept = {e["id"] for e in in_scope}
     assert excluded["n1"][0] == "excluded_duplicate"
     assert {"d1", "n2", "n3", "r3", "r4", "r5"} <= kept
     assert all(excluded[f"h{p}"][0] == "excluded_furniture" for p in range(3, 8))
+    assert all(f"m{p}" in kept and f"t{p}" in kept and f"x{p}" in kept for p in range(3, 9))
 
 
 def test_excluded_elements_count_as_accounted_for_and_context_is_a_tier(tmp_path):
@@ -236,3 +241,64 @@ def test_excluded_elements_count_as_accounted_for_and_context_is_a_tier(tmp_path
     assert "context" in classes and "excluded_furniture" in classes   # "Financial year 2026. Physical page N." repeats on 6 pages
     assert summary["excluded_elements"] > 0 and not summary["pending_evidence_ids"]
     assert summary["reviewed_elements"] + summary["excluded_elements"] == summary["total_elements"]
+
+
+def test_answer_for_a_unit_outside_the_batch_is_discarded_not_fatal(tmp_path):
+    store, settings, assessment_id = setup_report(tmp_path)
+    run_id = extract(store, settings, assessment_id)
+
+    class Overeager(Reviewer):
+        def review(self, units):
+            out = super().review(units)
+            extra = out.items[0].model_copy(update={"unit_id": units[-1]["evidence_id"] + "#part99"})
+            out.items.append(extra)
+            return out
+
+    run_coverage(store, settings, assessment_id, run_id, Overeager())
+    summary = coverage_summary(store, assessment_id)
+    assert summary["batches"] and all(b["status"] == "completed" for b in summary["batches"])
+    assert not summary["pending_evidence_ids"]
+    with store.connect() as db:
+        steps = db.execute("SELECT data FROM trace_steps WHERE name='ignored_unknown_units'").fetchall()
+    assert steps and "#part99" in steps[0][0]
+
+
+def _units(*sizes):
+    """Units for elements e0, e1, ... where sizes[i] is the number of parts of element i."""
+    from bursa.coverage import review_units
+    elements = [{"id": f"e{i}", "text": ("row\n" * 30) * n, "kind": "table", "page": 1} for i, n in enumerate(sizes)]
+    return review_units(elements, chunk_chars=120)
+
+
+def test_packer_keeps_all_parts_of_an_element_in_one_batch():
+    from bursa.coverage import pack_batches
+    units = _units(1, 2, 3, 1, 2)
+    one = len(json.dumps(units[0], ensure_ascii=False))
+    for limit in (one * 2 + 10, one * 3 + 10, one * 4 + 10):
+        batches = pack_batches(units, limit)
+        assert [u for b in batches for u in b] == units          # nothing lost or reordered
+        homes = {}
+        for n, batch in enumerate(batches):
+            for u in batch:
+                homes.setdefault(u["evidence_id"], set()).add(n)
+        fits = {e for e in homes if sum(len(json.dumps(u, ensure_ascii=False)) for u in units if u["evidence_id"] == e) <= limit}
+        assert fits and all(len(homes[e]) == 1 for e in fits), homes
+
+
+def test_element_larger_than_a_batch_gets_batches_of_its_own():
+    from bursa.coverage import pack_batches
+    units = _units(1, 5, 1)
+    one = len(json.dumps(units[0], ensure_ascii=False))
+    batches = pack_batches(units, one * 2 + 10)
+    big = [b for b in batches if any(u["evidence_id"] == "e1" for u in b)]
+    assert all({u["evidence_id"] for u in b} == {"e1"} for b in big)
+    assert sum(len(b) for b in big) == 5
+
+
+def test_halving_a_request_splits_at_an_element_boundary():
+    from bursa.coverage import split_point
+    units = _units(3, 3)
+    assert split_point(units) == 3
+    units = _units(2, 3, 1)       # middle (3) falls inside e1; nearest boundaries are 2 and 5
+    assert units[split_point(units)]["part"] == 1
+    assert split_point(_units(4)) == 2   # one element only: halve it

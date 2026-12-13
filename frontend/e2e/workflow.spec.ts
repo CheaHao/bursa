@@ -15,7 +15,7 @@ test('upload, mock investigation, another review round and completion', async ({
   await page.getByRole('button', { name: new RegExp(company) }).click()
   await expect(page.getByRole('heading', { name: 'Review the workflow demonstration' })).toBeVisible()
   await page.getByRole('button', { name: 'Request another investigation' }).click()
-  await expect(page.getByText('Human checkpoint · round 2')).toBeVisible()
+  await expect(page.getByText('Your decision is needed (round 2)')).toBeVisible()
   await page.getByLabel('Review note').fill('Verified browser review flow.')
   await page.getByRole('button', { name: 'Accept mock review' }).click()
   await expect(page.getByRole('heading', { name: 'Insufficient evidence' })).toBeVisible()

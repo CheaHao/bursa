@@ -34,6 +34,23 @@ def flag_page(page, status, reason):
     page["reason"] = " | ".join(reasons)
 
 
+CID_CODE = re.compile(r"\(cid:\d+\)")
+CID_CODES_PER_PAGE = 5
+
+
+def undecodable_pages(elements):
+    """Pages whose text contains (cid:N) codes: glyphs the PDF font gives no character for.
+    pdfplumber and Docling both return them verbatim, so the page reads as fine unless flagged."""
+    counts = {}
+    for element in elements:
+        if element["kind"] in {"cell", "value"}:
+            continue        # already counted in their table or line
+        found = len(CID_CODE.findall(element.get("text") or ""))
+        if found:
+            counts[element["page"]] = counts.get(element["page"], 0) + found
+    return sorted(page for page, count in counts.items() if count >= CID_CODES_PER_PAGE)
+
+
 def is_layout_table(rows, box, page):
     """pdfplumber also reports page frames and navigation strips as 'tables'.
     Reject ones without at least two rows and two columns of text, and ones whose
@@ -209,7 +226,7 @@ def docling_extract(path, pages, run_id, settings, observation):
 def extraction_config(settings):
     """Everything that changes extraction output. A change here makes earlier runs outdated."""
     return {"backend": settings.bursa_extraction_backend, "ocr": False, "tables": True,
-              "adapter_version": "m2-v2", "docling": importlib.metadata.version("docling"), "docling_models": importlib.metadata.version("docling-ibm-models"), "pdfplumber": importlib.metadata.version("pdfplumber"), "artifacts_path": str(settings.bursa_docling_artifacts_path.resolve()) if settings.bursa_docling_artifacts_path else "automatic", "docling_timeout_seconds": settings.bursa_docling_timeout_seconds, "native_table_filter": "v1", "docling_traverse_pictures": True, "blank_page_text": "v1"}
+              "adapter_version": "m2-v2", "docling": importlib.metadata.version("docling"), "docling_models": importlib.metadata.version("docling-ibm-models"), "pdfplumber": importlib.metadata.version("pdfplumber"), "artifacts_path": str(settings.bursa_docling_artifacts_path.resolve()) if settings.bursa_docling_artifacts_path else "automatic", "docling_timeout_seconds": settings.bursa_docling_timeout_seconds, "native_table_filter": "v1", "docling_traverse_pictures": True, "blank_page_text": "v1", "undecodable_text": "v1"}
 
 
 def config_fingerprint(document_sha256, config):
@@ -301,6 +318,11 @@ def extract(store, settings, assessment_id, *, force=False):
                 element.update(document_sha256=record["sha256"], document_version=record["document_version"])
                 if element.get("coverable") and not element.get("bbox"):
                     flag_page(pages[element["page"]-1], "partial", "An extracted element has missing geometry.")
+            garbled = undecodable_pages(elements)
+            for number in garbled:
+                flag_page(pages[number-1], "partial", "Some text could not be decoded: the PDF font has no character map, so it reads as (cid:N) codes. Read this page in the PDF.")
+            if garbled:
+                warnings.append(f"Text could not be decoded on {len(garbled)} page(s): {page_ranges(garbled)}.")
             artifact_id = repository.artifact(assessment_id, "raw_extraction", raw)
             status = "partial" if any(p["status"] not in {"successful", "blank"} for p in pages) else "completed"
             with store.connect() as db:

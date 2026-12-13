@@ -130,13 +130,14 @@ def test_coverage_all_ids_batches_missing_outputs_and_resume(tmp_path):
     assert summary["sections"] and summary["screening_ready"] is False
 
 
-def test_unknown_unit_is_rejected_and_cannot_complete_coverage(tmp_path):
+def test_unknown_unit_answer_is_discarded_and_never_stored(tmp_path):
     store, settings, assessment_id = setup_report(tmp_path)
     run_id = extract(store, settings, assessment_id)
-    with pytest.raises(ValueError, match="unknown"):
-        run_coverage(store, settings, assessment_id, run_id, Reviewer(unknown=True))
+    run_coverage(store, settings, assessment_id, run_id, Reviewer(unknown=True))
     from bursa.coverage import coverage_summary
-    assert not coverage_summary(store, assessment_id)["complete_first_pass"]
+    summary = coverage_summary(store, assessment_id)
+    assert "invented" not in {i["evidence_id"] for i in summary["items"]}
+    assert not summary["pending_evidence_ids"]
 
 
 def test_long_table_splitting_retains_all_source_characters():
@@ -281,3 +282,15 @@ def test_intentionally_blank_pages_count_as_blank(tmp_path):
     pdf.showPage(); pdf.save()
     pages, _ = native_extract(BytesIO(output.getvalue()), "run")
     assert pages[0]["status"] == "blank" and pages[0]["reason"] == "Intentionally blank page."
+
+
+def test_pages_with_undecodable_font_codes_are_flagged():
+    from bursa.extraction import undecodable_pages
+    codes = "".join(f"(cid:{n})" for n in range(7, 13))
+    elements = [
+        {"page": 1, "kind": "paragraph", "text": "Revenue grew 5%."},
+        {"page": 2, "kind": "paragraph", "text": f"Heineken Malaysia Berhad {codes}"},
+        {"page": 2, "kind": "value", "text": codes},                 # counted once, through its line
+        {"page": 3, "kind": "paragraph", "text": "One stray (cid:3) code"},
+    ]
+    assert undecodable_pages(elements) == [2]

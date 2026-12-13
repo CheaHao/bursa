@@ -2,7 +2,7 @@
 
 Updated: 12 December 2026 (Asia/Kuala_Lumpur).
 
-**Current state: M1 and M2 completed; M3 in live validation on the first real report after fixes to extraction and coverage batching. M4-M6 not started.** New assessments extract real evidence, expose exact source positions and record per-node input/process/output traces. M3 does not silently substitute mocked model coverage. The income investigator and business-income calculation remain placeholders. See [implementation plan](implementation-plan.md) and [observability/evidence contract](observability-and-evidence.md).
+**Current state: M1, M2 and M3 completed; adjudicated evaluation of coverage is deferred to M6. M4-M6 not started.** New assessments extract real evidence, expose exact source positions and record per-node input/process/output traces. M3 does not silently substitute mocked model coverage. The income investigator and business-income calculation remain placeholders. See [implementation plan](implementation-plan.md) and [observability/evidence contract](observability-and-evidence.md).
 
 ## Status and next action
 
@@ -14,7 +14,7 @@ Allowed milestone statuses: **Not started / In progress / Blocked / Done**. Mark
 | --- | --- | --- | --- |
 | M1 | Local application and LangGraph skeleton | Done | 7 backend tests, frontend build and 1 real-browser test passed; details below |
 | M2 | PDF extraction and source highlighting | Done | Real Docling smoke checks; geometry/integrity/versioning tests; evidence browser test |
-| M3 | Search index, document mapping and coverage | In progress | Controlled tests pass, including 200 pages. Live run on a 152-page report: batches 1–10 completed; failures at batches 6 and 11 fixed (see design decisions §10.2); completion not yet confirmed |
+| M3 | Search index, document mapping and coverage | Done | Controlled tests pass, including 200 pages. Live runs on two reports (152 and 137 pages) accounted for every element; furniture rule fixed (`scope-v2`) and undecodable pages flagged after the scoring. 37 backend tests and both browser suites passed (2026-12-13). Adjudicated evaluation deferred to M6 |
 | M4 | Investigator subgraph and screening tools | Not started | None |
 | M5 | Human review, ledgers and calculation | Not started | None |
 | M6 | Dossier, execution timeline and end-to-end validation | Not started | None |
@@ -71,13 +71,31 @@ Limitations: broader public-report accuracy benchmarking remains future evaluati
 - [x] Review all extracted elements in bounded batches; persist explicit coverage states and versioned prompt/model inputs/outputs.
 - [x] Handle omitted/unknown IDs, oversized tables, page gaps and uncertain continuations without claiming completeness.
 - [x] Demonstrate page/element accounting for a 200-page synthetic report using controlled model responses.
-- [ ] Run live Haiku mapping/coverage validation with a configured backend API key and adjudicated report examples.
+- [x] Run live Haiku mapping/coverage validation with a configured backend API key. *Live runs on two reports (2026-12-13). Adjudicated report examples deferred to M6.*
 
 Acceptance: all content is accounted for; missing/uncertain coverage remains visible; no full-report prompt is required.
 
 Implementation verification (2026-12-11): the **22 passing backend tests** include complete 200-page accounting in bounded batches, omitted and invented model IDs, completed-batch reuse after later failure, request token-count/strict-schema contract, missing-key behavior and checkpoint resume without re-extracting. The SDK transforms unsupported strict-schema constraints for the provider while Pydantic retains local validation; this is checked in the fake HTTP transport test. A process killed inside a trace is recovered as interrupted with preserved input/process and an explicit interrupted output. No live model calls or API credits were used by these tests.
 
-Blocker: ANTHROPIC_API_KEY is not configured in this environment. The live path exists and records blocked model calls visibly, but live quality/cost has not been measured. This blocker does not prevent M2 or controlled M3 testing. The UI provides current batch status, element ledger, proposed navigation map and node/child-span input/process/output artifacts.
+Blocker (resolved 2026-12-12): ANTHROPIC_API_KEY is now configured in the project-root `.env`.
+
+Live verification (2026-12-13), Heineken Malaysia Berhad 2025 annual report, 152 pages, prompt `coverage-map-v3`:
+
+- All 45 batches completed. 12,221 coverable elements accounted for: 5,340 excluded duplicates, 3,991 excluded page furniture, 101 relevant, 150 context, 60 uncertain, 2,579 apparently unrelated, 0 unreviewed. 148 document-map sections recorded.
+- The coverage run is marked **partial**, by design: 34 pages contain images whose embedded text is not read (OCR deferred), so complete coverage cannot be claimed (design decisions §10.6).
+- *Relevant* now holds the core income disclosures: revenue note 13 and 13.1, finance income note 14, segment information and major customers, net gains on financial instruments, subsidiaries and principal activities, significant related-party transactions, the statement of profit or loss, highlights and five-year figures, and the total-income table on pages 112–113. Noise remains: the brand list on page 3, and expense-breakdown fragments from a page 15 chart.
+- A search of the context, uncertain and apparently unrelated tiers for income wording (other, rental, dividend, interest or finance income, royalties, gains, sale of goods, segment revenue) found only an IFRS S2 cross-reference table.
+- Backend suite: 36 passed; frontend type-check and build passed. Browser suites not re-run (app servers were running on the test ports).
+
+Second report (2026-12-13), Bank Islam Malaysia Berhad Integrated Annual Report 2025. The uploaded PDF is only its first 137 pages (to about printed page 135): it has the leadership statements, management discussion and business review, but not the financial statements, notes or Bursa's Shariah screening disclosure (printed pages 221–384). All 36 batches completed; 221 relevant, 170 context, 267 uncertain, 3,110 apparently unrelated, 6,820 excluded duplicates, 1,376 excluded furniture.
+
+- **Draft answer list, not adjudicated.** 19 income disclosures were listed from the report text before the model's labels were read (key highlights, leadership statements, GCFO review, segment reviews, 5-year summary, value-added statement, quarterly table, Treasury & Markets). It was drafted by the assistant and has not been confirmed by a reviewer.
+- **Recall 17 of 19.** Both misses are headline figures on chart-style pages (page 7 key highlights, page 103 five-year chart): the label *Total Revenue* and the figure *RM5.1 billion* were excluded as page furniture, so the model never saw them. Cause: the furniture rule ignores digits, so *RM5.1 billion* counts as "rm billion", which repeats on many pages. About 50 money figures were excluded this way in this report (for example RM557.2 million PAZT, RM638.4 million non-fund-based income) and about 137 money-like rows in the Heineken report. Recorded in design decisions §10.7.
+- **Precision, by the assistant's reading of all 221 relevant items:** about 73 state income or income figures; about 62 describe the businesses and subsidiaries that earn it (the product list on page 11, business descriptions on page 123); about 86 are noise (contents-page entries, financing growth and financing mix, strategy goals, assets under management). About a third are income disclosures, about 60% including business descriptions. 32 of the income items are bare chart numbers (for example "3,168") that only make sense with their chart.
+
+Follow-up (2026-12-13): the furniture rule was fixed (`scope-v2`: figures are never furniture; repeated text must sit in the same place on each page) and pages with undecodable font codes are now flagged (Heineken pages 134–139). Both reports were measured again without model calls: no excluded element contains a figure, and the page 7 and page 103 headline figures in the Bank Islam report are now sent for review. The two reports were not re-reviewed by the model, by decision; the recall and precision figures above are from `scope-v1`. 37 backend tests passed. Both browser suites passed afterwards (mock workflow 1/1; evidence: extract, search, highlight, rotate, annotate and trace inspection 1/1).
+
+Adjudicated evaluation is deferred to M6, by decision (2026-12-13): no agreed answer list exists for either report. The recall (17 of 19) and precision (about a third) above come from the assistant's unreviewed draft list and must not be read as measured accuracy. M6 should evaluate against reviewer-confirmed answer lists, including a full report with its financial statements.
 
 ## M4. Investigator subgraph and tools
 
@@ -152,6 +170,9 @@ Record future changes here with date, reason and impact on milestones. Keep appl
 | 2026-12-11 | Verified node IO, reviewer resume inputs, provider-compatible strict schemas, hash integrity and documentation links | Frontend build, 22 backend tests, both browser suites and 42 local documentation links/anchors checked |
 | 2026-12-12 | First real-report run (152 pages). Fixed: Docling time limit and partial-result warning, text inside pictures, layout boxes reported as tables, overwritten page reasons, blank-page warnings, multi-call and cut-off coverage answers. Added readable text export, extraction status/progress, trace tree view; removed currency/units from upload | 30 backend tests passed and frontend type-check passed. Browser suites not re-run. Decisions in design decisions §10 |
 | 2026-12-12 | Checked live coverage results (v2 prompt): no income disclosures missed; relevant/uncertain mostly noise; 65% of units duplicated. Added coverage scope (duplicates, page furniture), context tier and prompt v3 | 32 backend tests and frontend type-check passed. Scope rules cut test-report units from 11,727 to 2,643 (measured without model calls). v3 precision not yet measured; needs re-run |
+| 2026-12-13 | Second real-report run failed at batch 33: the model answered for part 2 of a table whose part 2 was in the next batch. Answers for units not in the batch are now discarded and traced instead of failing the run. Cause fixed: the packer keeps all parts of an element in one batch, and halved requests split at element boundaries | 36 backend tests passed. On the Heineken data, tables split across batches went from 3 to 0 (45 batches either way, measured without model calls). Decisions in design decisions §10.2 and §10.7 |
+| 2026-12-13 | Reviewed the second run's coverage scope: 44% duplicates, 33% page furniture, 24% reviewed; no income words excluded. Documented why both readers are needed, what extraction outputs and how elements reach the model; recorded near-duplicate and continuation-heading issues | Figures measured read-only from the local database. Design decisions §10.6–§10.8 |
+| 2026-12-13 | Scored the Bank Islam report (first 137 pages) against a draft answer list: 17 of 19 found; both misses caused by the furniture rule excluding figures. Fixed the rule (`scope-v2`) and flagged pages with undecodable font codes. No model re-run, by decision. M3 marked done; adjudicated evaluation deferred to M6 | 37 backend tests passed; both reports re-measured without model calls; both browser suites passed (mock workflow 1/1, evidence 1/1). Design decisions §10.1, §10.6, §10.7 |
 
 ## Open inputs and limitations
 

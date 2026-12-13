@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { request } from './api'
-import { EvidenceWorkspace } from './EvidenceWorkspace'
 import { TraceInspector } from './TraceInspector'
+import { PdfSourceViewer } from './PdfSourceViewer'
+import { CoverageBar } from './ReportOverview'
+import { ExtractionSummary, PagesView, ReviewView, SearchView, useEvidenceData } from './Views'
+import type { Evidence } from './evidence-types'
+
+type View = 'overview' | 'pages' | 'search' | 'review' | 'trace'
 
 type Assessment = {
   id: string; filename: string; sha256: string; status: string; stage: string; review_round: number;
@@ -30,6 +35,13 @@ export function App() {
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const [health, setHealth] = useState<{ mode: string; model_calls_enabled: boolean } | null>(null)
+  const [view, setView] = useState<View>('overview')
+  const [creating, setCreating] = useState(false)
+  const [showPdf, setShowPdf] = useState(true)
+  const [selected, setSelected] = useState<Evidence | null>(null)
+  const [context, setContext] = useState<Evidence[]>([])
+  const [goTo, setGoTo] = useState<{ page: number; seq: number } | undefined>()
+  const selection = useRef(0)
   const reviewAttempt = useRef<{ round: number; decision: string; note: string; requestId: string } | null>(null)
   const currentId = useRef<string | null>(null)
   currentId.current = selectedId
@@ -63,7 +75,22 @@ export function App() {
 
   function select(record: Assessment) {
     setAssessment(record); setSelectedId(record.id); setEvents([]); setNote(''); setError(''); reviewAttempt.current = null
+    setCreating(false); setView('overview'); setSelected(null); setContext([]); setGoTo(undefined)
   }
+
+  /** Show an evidence item in the PDF, with its contextual records. */
+  async function selectEvidence(element: Evidence) {
+    const sequence = ++selection.current
+    setSelected(element); setContext([])
+    try {
+      const response = await request<{ element: Evidence; context: Evidence[] }>(`/assessments/${currentId.current}/evidence/${encodeURIComponent(element.id)}`)
+      if (sequence === selection.current) setContext(response.context)
+    } catch (e) { if (sequence === selection.current) setError((e as Error).message) }
+  }
+  function openEvidence(id: string) {
+    void request<{ element: Evidence }>(`/assessments/${currentId.current}/evidence/${encodeURIComponent(id)}`).then(r => selectEvidence(r.element)).catch(e => setError(e.message))
+  }
+  function openPage(page: number) { setSelected(null); setContext([]); setGoTo(g => ({ page, seq: (g?.seq ?? 0) + 1 })) }
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -99,39 +126,73 @@ export function App() {
     finally { setBusy(false) }
   }
 
+  const evidenceMode = assessment?.mode === 'evidence'
+  const data = useEvidenceData(assessment?.id ?? null, assessment?.status ?? '', evidenceMode)
   const currentStage = stages.findIndex(([key]) => key === assessment?.stage)
-  return <div className="shell">
-    <header><div className="brand"><span className="mark">B</span><div><strong>Bursa screening</strong><span>Business-income research workspace</span></div></div><span className="pill">Evidence · coverage · traceability</span></header>
-    <div className="notice">{assessment?.mode === 'mock' || (!assessment && health?.mode === 'mock') ? <><strong>Mock workflow</strong> — this assessment uses the preserved M1 demonstration.</> : <><strong>Evidence workspace</strong> — extraction and search run locally. Haiku performs first-pass coverage when configured; income investigation and ratio calculation remain later milestones.{health && !health.model_calls_enabled ? ' Anthropic API key is not configured.' : ''}</>}</div>
-    <main>
-      <aside>
-        <section className="card"><div className="eyebrow">01 / New assessment</div><h1>Upload a report</h1><p className="muted">Start with an English digital annual report.</p>
-          <form onSubmit={upload}>
-            <label>Company<input name="issuer" placeholder="Company name" required maxLength={200}/></label>
-            <label>Financial year end<input name="fiscal_year_end" type="date" required/><span className="hint">The last day of the year the report covers, e.g. 31/12/2025. It is on the cover or in headings like “for the financial year ended…”.</span></label>
-            <label>Financial report<input name="file" type="file" accept="application/pdf,.pdf" required/></label>
-            <span className="hint">PDF · up to 50 MB · original file retained</span>
-            <button disabled={busy} type="submit">{busy ? 'Working…' : 'Create assessment'}</button>
-          </form>
-        </section>
-        <section className="card"><div className="eyebrow">Saved locally</div><h2>Assessments</h2>{assessments.length === 0 ? <p className="muted">Uploaded reports will appear here.</p> : <ul className="saved">{assessments.map(item => <li key={item.id}><button className={`assessment-link ${selectedId === item.id ? 'selected' : ''}`} onClick={() => select(item)}><strong>{item.metadata.issuer}</strong><span>{item.metadata.fiscal_year_end} · {label(item.status)}</span></button></li>)}</ul>}</section>
-      </aside>
-      <div className="workspace">
-        {error && <div className="error" role="alert">{error}</div>}
-        {!assessment ? <section className="card empty"><div className="eyebrow">Evidence starts here</div><h2>A clear path from report to review.</h2><p>Upload a PDF or select a saved assessment to explore the six-stage workflow.</p><div className="preview">Ingest → Prepare → Map → Investigate → Review → Report</div></section> : <>
-          <section className="card"><div className="row"><div><div className="eyebrow">Assessment workspace</div><h1>{assessment.metadata.issuer}</h1><p className="muted">Year ended {assessment.metadata.fiscal_year_end} · {assessment.filename}</p></div><span className={`status ${assessment.status}`}>{label(assessment.status)}</span></div>
-            <ol className="stages">{stages.map(([key, title], index) => <li key={key} className={index === currentStage ? 'current' : index < currentStage ? 'past' : ''}><span>{index + 1}</span>{title}</li>)}</ol>
-            <dl className="metadata"><div><dt>Document version</dt><dd>{assessment.id} / v1</dd></div><div><dt>SHA-256</dt><dd>{assessment.sha256}</dd></div><div><dt>Persistent thread</dt><dd>{assessment.thread_id}</dd></div></dl>
-            <div className="actions"><a className="text-link" href={`/api/assessments/${assessment.id}/document`} target="_blank" rel="noreferrer">Open original PDF ↗</a>{['uploaded', 'interrupted', 'failed', 'needs_configuration'].includes(assessment.status) && <button disabled={busy} onClick={() => void start()}>{assessment.status === 'uploaded' ? assessment.mode === 'mock' ? 'Run mock workflow' : 'Extract and review report' : 'Resume workflow'}</button>}</div>
-            {assessment.error && <p className="error" role="alert">{assessment.error}</p>}
-          </section>
-          {assessment.mode === 'evidence' && <EvidenceWorkspace key={assessment.id} assessmentId={assessment.id} status={assessment.status} onUpdated={() => setAssessment(current => current ? {...current,status:'running'} : current)}/>}
-          {assessment.status === 'ready_for_review' && <section className="card review"><div className="eyebrow">Human checkpoint · round {assessment.review_round}</div><h2>{assessment.mode === 'mock' ? 'Review the workflow demonstration' : 'Review evidence preparation'}</h2><p>{assessment.pending_review?.message}</p><p className="muted">{assessment.mode === 'mock' ? 'Accepting finishes this mock run.' : 'The income investigator remains a placeholder until M4.'} Acceptance does not approve a company or a financial screening result.</p><label>Review note<textarea value={note} onChange={e => setNote(e.target.value)} maxLength={4000} placeholder="Optional observations"/></label><div className="actions"><button className="secondary" disabled={busy} onClick={() => void review('investigate')}>Request another investigation</button><button disabled={busy} onClick={() => void review('accept')}>{assessment.mode === 'mock' ? 'Accept mock review' : 'Accept evidence review'}</button></div></section>}
-          {assessment.result && <section className="card result"><div className="eyebrow">Mock run complete</div><h2>Insufficient evidence</h2><p>{assessment.result.message}</p><p className="muted">No business-income ratio has been calculated.</p></section>}
-          <section className="card"><div className="eyebrow">Execution history</div><h2>Workflow timeline</h2>{events.length === 0 ? <p className="muted">Run the workflow to see its steps.</p> : <ol className="timeline">{events.map(event => <li key={event.id}><span className="dot"/><div><strong>{label(event.stage)}</strong><p>{event.message}</p><time>{new Date(event.created_at).toLocaleString()}</time></div></li>)}</ol>}</section>
-          <TraceInspector key={`traces-${assessment.id}`} assessmentId={assessment.id} status={assessment.status}/>
-        </>}
+  const mockMode = assessment?.mode === 'mock' || (!assessment && health?.mode === 'mock')
+  const pdfVisible = !!assessment && evidenceMode && showPdf && !creating
+  const gaps = data.extraction ? data.extraction.pages.filter(p => !['successful', 'blank'].includes(p.status)).length : null
+  const views: [View, string, string | null][] = evidenceMode
+    ? [['overview', 'Overview', assessment?.status === 'ready_for_review' ? 'Action' : null], ['pages', 'Pages', gaps ? `${gaps} gaps` : null], ['search', 'Search', null],
+       ['review', 'Model review', data.coverage?.run ? data.coverage.run.status : null], ['trace', 'Trace', null]]
+    : [['overview', 'Overview', assessment?.status === 'ready_for_review' ? 'Action' : null], ['trace', 'Trace', null]]
+  const canRun = !!assessment && ['uploaded', 'interrupted', 'failed', 'needs_configuration'].includes(assessment.status)
+
+  const uploadForm = <section className="view narrow"><h2>New assessment</h2><p className="lead">Upload an English annual report as a digital PDF.</p>
+    <form onSubmit={upload}>
+      <label>Company<input name="issuer" placeholder="Company name" required maxLength={200}/></label>
+      <label>Financial year end<input name="fiscal_year_end" type="date" required/><span className="hint">The last day of the year the report covers, e.g. 31/12/2025. It is on the cover or in headings like “for the financial year ended…”.</span></label>
+      <label>Financial report<input name="file" type="file" accept="application/pdf,.pdf" required/><span className="hint">PDF up to 50 MB. The original file is kept unchanged.</span></label>
+      <button disabled={busy} type="submit">{busy ? 'Working…' : 'Create assessment'}</button>
+    </form>
+    <p className="hint about">{mockMode ? 'This backend runs the preserved M1 mock workflow.' : <>Extraction and search run on this computer. Haiku reviews the report when an API key is set{health && !health.model_calls_enabled ? '; no key is configured' : ''}. Income investigation and the ratio calculation are not built yet.</>}</p>
+  </section>
+
+  const overview = assessment && <section className="view">
+    <p className="file-line">Report file: <strong>{assessment.filename}</strong></p>
+    {assessment.error && <p className="error" role="alert">{assessment.error}</p>}
+    {assessment.status === 'ready_for_review' && <section className="panel review"><p className="hint">Your decision is needed (round {assessment.review_round})</p><h2>{assessment.mode === 'mock' ? 'Review the workflow demonstration' : 'Review evidence preparation'}</h2><p>{assessment.pending_review?.message}</p><p className="muted">{assessment.mode === 'mock' ? 'Accepting finishes this mock run.' : 'The income investigator remains a placeholder until M4.'} Acceptance does not approve a company or a financial screening result.</p><label>Review note<textarea value={note} onChange={e => setNote(e.target.value)} maxLength={4000} placeholder="Optional observations"/></label><div className="actions"><button className="secondary" disabled={busy} onClick={() => void review('investigate')}>Request another investigation</button><button disabled={busy} onClick={() => void review('accept')}>{assessment.mode === 'mock' ? 'Accept mock review' : 'Accept evidence review'}</button></div></section>}
+    {assessment.result && <section className="panel result"><p className="hint">{assessment.mode === 'mock' ? 'Mock run complete' : 'Run complete'}</p><h2>Insufficient evidence</h2><p>{assessment.result.message}</p><p className="muted">No business-income ratio has been calculated.</p></section>}
+    <section className="panel"><h3>Workflow</h3>
+      <ol className="stepper" aria-label="Workflow stages">{stages.map(([key, title], index) => <li key={key} className={index === currentStage ? 'current' : index < currentStage ? 'past' : ''} aria-current={index === currentStage ? 'step' : undefined}><span aria-hidden="true">{index < currentStage ? '✓' : index + 1}</span>{title}</li>)}</ol>
+    </section>
+    {evidenceMode && <ExtractionSummary assessmentId={assessment.id} data={data} status={assessment.status} onReextracted={() => { setSelected(null); setContext([]); setAssessment(a => a ? { ...a, status: 'running' } : a) }}/>}
+    {evidenceMode && data.coverage?.run && <section className="panel"><div className="panel-head"><h3>Model review</h3><button className="text-button" onClick={() => setView('review')}>Open model review</button></div><CoverageBar coverage={data.coverage}/></section>}
+    <section className="panel"><h3>Timeline</h3>{events.length === 0 ? <p className="muted">Run the workflow to see its steps.</p> : <ol className="timeline">{events.map(event => <li key={event.id}><span className="dot"/><div><strong>{label(event.stage)}</strong><p>{event.message}</p><time>{new Date(event.created_at).toLocaleString()}</time></div></li>)}</ol>}</section>
+    <details className="tech"><summary>Technical details</summary><dl className="metadata"><div><dt>Document version</dt><dd>{assessment.id} / v1</dd></div><div><dt>SHA-256</dt><dd>{assessment.sha256}</dd></div><div><dt>Persistent thread</dt><dd>{assessment.thread_id}</dd></div></dl></details>
+  </section>
+
+  return <div className={`app ${pdfVisible ? 'with-pdf' : ''}`}>
+    <header className="topbar">
+      <div className="brand"><span className="mark">B</span><strong>Bursa screening</strong></div>
+      {assessment && !creating ? <div className="topbar-title"><h1>{assessment.metadata.issuer}</h1><span className="hint">Year ended {assessment.metadata.fiscal_year_end}</span><span className={`status ${assessment.status}`}>{label(assessment.status)}</span></div> : <div className="topbar-title"/>}
+      <div className="topbar-actions">
+        {mockMode && <span className="status">Mock workflow</span>}
+        {health && !health.model_calls_enabled && !mockMode && <span className="status needs_configuration" title="Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the backend.">No API key</span>}
+        {assessment && !creating && <a className="text-link" href={`/api/assessments/${assessment.id}/document`} target="_blank" rel="noreferrer">Original PDF ↗</a>}
+        {assessment && !creating && evidenceMode && <button className="secondary small-button" aria-pressed={showPdf} onClick={() => setShowPdf(v => !v)}>{showPdf ? 'Hide PDF' : 'Show PDF'}</button>}
+        {canRun && !creating && <button className="small-button" disabled={busy} onClick={() => void start()}>{assessment!.status === 'uploaded' ? assessment!.mode === 'mock' ? 'Run mock workflow' : 'Extract and review report' : 'Resume workflow'}</button>}
       </div>
-    </main><footer>Local proof of concept · Business-income screening only</footer>
+    </header>
+    <nav className="rail" aria-label="Assessments and views">
+      <button className={`new-button ${creating || !assessment ? 'active' : ''}`} onClick={() => setCreating(true)}>+ New assessment</button>
+      <h2 className="rail-head">Assessments</h2>
+      {assessments.length === 0 ? <p className="hint">Uploaded reports appear here.</p> : <ul className="saved">{assessments.map(item => <li key={item.id}><button className={`assessment-link ${selectedId === item.id && !creating ? 'selected' : ''}`} onClick={() => select(item)}>{item.metadata.issuer}<span className="sub"><span>{item.metadata.fiscal_year_end}</span><span className={`state ${item.status}`}>{label(item.status)}</span></span></button></li>)}</ul>}
+      {assessment && !creating && <><h2 className="rail-head">Views</h2><ul className="views">{views.map(([key, title, badge]) => <li key={key}><button className={`view-link ${view === key ? 'active' : ''}`} aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{title}{badge && <span className={`badge ${badge === 'Action' ? 'action' : ''}`}>{badge}</span>}</button></li>)}</ul></>}
+    </nav>
+    <main className="pane">
+      {error && <div className="error" role="alert">{error}</div>}
+      {creating || !assessment ? uploadForm : <>
+        {view === 'overview' && overview}
+        {view === 'pages' && <PagesView assessmentId={assessment.id} data={data} selectedId={selected?.id} onSelect={e => void selectEvidence(e)} onOpenPage={openPage}/>}
+        {view === 'search' && <SearchView assessmentId={assessment.id} data={data} selectedId={selected?.id} onSelect={e => void selectEvidence(e)}/>}
+        {view === 'review' && <ReviewView data={data} onOpenEvidence={openEvidence}/>}
+        {view === 'trace' && <TraceInspector key={`traces-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenPage={evidenceMode ? openPage : undefined}/>}
+      </>}
+    </main>
+    {pdfVisible && assessment && <aside className="pdf-pane" aria-label="Original PDF">
+      {selected && <div className="selected-evidence"><strong>{selected.text.slice(0, 400)}</strong>{selected.rationale && <p>Reviewer rationale: {selected.rationale}</p>}<details><summary>Evidence details</summary><dl className="metadata"><div><dt>Kind</dt><dd>{selected.kind}, from {selected.source}</dd></div><div><dt>Evidence ID</dt><dd>{selected.id}</dd></div><div><dt>Original SHA-256</dt><dd>{selected.document_sha256}</dd></div></dl></details></div>}
+      <PdfSourceViewer assessmentId={assessment.id} evidence={selected} context={context} canAnnotate={assessment.status !== 'running'} goTo={goTo} onSaved={element => void selectEvidence(element)}/>
+    </aside>}
   </div>
 }

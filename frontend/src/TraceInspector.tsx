@@ -98,7 +98,10 @@ function stepSummary(data: unknown): string {
   return parts.length ? parts.join(' · ') : `${Object.keys(d).length} fields`
 }
 
-export function TraceInspector({ assessmentId, status }: { assessmentId: string; status: string }) {
+/** The PDF page an event is about, if any. */
+const eventPage = (data: unknown) => { const d = data as Record<string, unknown> | null; const p = d && (d.page ?? (d.kind === 'page_completed' ? d.page_no : undefined)); return typeof p === 'number' ? p : null }
+
+export function TraceInspector({ assessmentId, status, onOpenPage }: { assessmentId: string; status: string; onOpenPage?: (page: number) => void }) {
   const [traces,setTraces] = useState<Trace[]>([])
   const [selected,setSelected] = useState<string | null>(null)
   const [detail,setDetail] = useState<Detail | null>(null)
@@ -126,7 +129,7 @@ export function TraceInspector({ assessmentId, status }: { assessmentId: string;
   const rows = buildTree(traces)
   const parentName = detail?.parent_id ? traces.find(t => t.id === detail.parent_id)?.name : undefined
 
-  return <section className="card"><div className="eyebrow">Observability · input / process / output</div><h2>Processing trace</h2>
+  return <section className="view"><h2>Processing trace</h2>
     <p className="muted">Each upload runs as a pipeline of steps. Indented steps are part of the step above them, so a step stays “running” until everything inside it finishes. Select a step to see what went in, what happened, and what came out.</p>
     {error && <p className="error">{error}</p>}
     <div className="trace-layout">
@@ -140,12 +143,13 @@ export function TraceInspector({ assessmentId, status }: { assessmentId: string;
       </div>
       <div className="trace-detail">{!detail ? <p className="muted">Choose a step on the left.</p> : <>
         <h3>{label(detail.name)}</h3>
-        <p className="hint"><span className={`trace-status ${statusTone(detail.status)}`}>{statusText(detail)}</span> · started {new Date(detail.started_at).toLocaleString()}{parentName ? <> · part of <em>{label(parentName)}</em></> : ' · top-level step'}</p>
+        <dl className="facts compact"><div><dt>Status</dt><dd><span className={`trace-status ${statusTone(detail.status)}`}>{statusText(detail)}</span></dd></div><div><dt>Started</dt><dd>{new Date(detail.started_at).toLocaleString()}</dd></div><div><dt>Part of</dt><dd>{parentName ? label(parentName) : 'Top level'}</dd></div></dl>
         {detail.error && <p className="error">{detail.error}</p>}
         <details open><summary>Input — what this step received</summary><pre>{JSON.stringify(detail.input,null,2)}</pre></details>
         <details open><summary>Process — {detail.steps.length} event{detail.steps.length === 1 ? '' : 's'} recorded (click one for full data)</summary>
           {detail.steps.length ? detail.steps.map(step => <details className="process-step" key={step.id}>
             <summary><strong>{stepLabel(step.name)}</strong><span className="step-summary">{stepSummary(step.data)}</span><time>{new Date(step.created_at).toLocaleTimeString()}</time></summary>
+            {onOpenPage && eventPage(step.data) !== null && <button className="secondary small-button" onClick={() => onOpenPage(eventPage(step.data)!)}>Show page {eventPage(step.data)} in the PDF</button>}
             <pre>{JSON.stringify(step.data,null,2)}</pre>
           </details>) : <p className="muted">No intermediate steps recorded.</p>}
         </details>

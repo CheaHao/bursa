@@ -19,9 +19,11 @@ function rotateBox(box: number[], rotation: number) {
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]
 }
 
-export function PdfSourceViewer({ assessmentId, evidence, context, canAnnotate, onSaved }: {
+export function PdfSourceViewer({ assessmentId, evidence, context, canAnnotate, onSaved, goTo }: {
   assessmentId: string; evidence: Evidence | null; context: Evidence[];
   canAnnotate: boolean; onSaved: (evidence: Evidence) => void;
+  /** Request to show a page without selecting evidence; seq changes on every request. */
+  goTo?: { page: number; seq: number };
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [pageNumber, setPageNumber] = useState(1)
@@ -54,6 +56,11 @@ export function PdfSourceViewer({ assessmentId, evidence, context, canAnnotate, 
     if (!evidence) return
     setPageNumber(evidence.page); setDraft(null); setDrawing(false)
   }, [evidence?.id])
+
+  useEffect(() => {
+    if (!goTo) return
+    setPageNumber(goTo.page); setDraft(null); setDrawing(false)
+  }, [goTo?.seq])
 
   useEffect(() => {
     if (!container.current) return
@@ -114,7 +121,7 @@ export function PdfSourceViewer({ assessmentId, evidence, context, canAnnotate, 
   return <div className="source-viewer">
     <div className="viewer-toolbar"><label>PDF page<input aria-label="PDF page" type="number" min={1} max={pdf?.numPages || 1} value={pageNumber} onChange={e => setPageNumber(Math.max(1,Math.min(pdf?.numPages || 1,Number(e.target.value)||1)))}/></label><span>of {pdf?.numPages || '…'}</span><button className="secondary" onClick={() => { setRotation((rotation+90)%360); setDraft(null) }}>Rotate 90°</button><label>Zoom<select aria-label="PDF zoom" value={zoom} onChange={e => setZoom(Number(e.target.value))}><option value={.75}>75%</option><option value={1}>Fit width</option><option value={1.25}>125%</option><option value={1.5}>150%</option></select></label></div>
     {error && <p role="alert" className="error">{error}</p>}
-    <p className="hint">{evidence ? `Source: ${evidence.source} · ${evidence.granularity} · physical PDF page ${evidence.page}` : 'Choose evidence to highlight its source.'} {evidence && !evidence.bbox ? 'Exact location unavailable.' : ''}</p>
+    <p className="hint">{evidence ? <>Highlighted on PDF page {evidence.page}{evidence.bbox ? `, at ${evidence.granularity} level (${evidence.source}).` : '. The exact location is not available.'}</> : 'Select any item, page or result to show it here.'}</p>
     <div className="pdf-container" ref={container}><div className="pdf-scroll"><div className={`pdf-sheet ${drawing ? 'drawing' : ''}`} style={{ width: canvas.current?.style.width || '100%' }}>
       <canvas ref={canvas} aria-label="Original PDF page"/>
       <div className="source-overlay" data-testid="source-overlay" onPointerDown={down} onPointerMove={move} onPointerUp={() => { origin.current = null }} style={{ pointerEvents: drawing ? 'auto' : 'none' }}>
