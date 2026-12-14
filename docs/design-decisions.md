@@ -517,3 +517,516 @@ Firm or regulator guidelines on what is permissible would sharpen the rules (exa
 - Prompt `investigator-v4`; new tool `compare_with_disclosure`; tests: 57 backend tests, including the word check, required evidence, the disclosure rules, the ratio range, the second check's disagreement, failure, skip and run-once behaviour, and its request through the real SDK.
 - The test report gained a company Shariah disclosure page (page 6); the scripted acceptance run now records it, compares it with Note 28 (matched), and the scripted second check sends the share-of-profit classification to the reviewer.
 
+
+### 11.11 Third live investigation: figures from the company's own disclosure (prompt v5)
+
+**What happened.** Round 3 on the Heineken report ran on top of round 2's records:
+- 48 turns, about US$0.068 (investigator ~$0.066, second check ~$0.0014);
+- provisional ratio 99.73% (revenue 2,798,448 ÷ group total income 2,805,888, RM'000); finished as *waiting for evidence*.
+
+**What worked:**
+- Haiku withdrew the wrong *permissible* classification on its own, so the round 2 conflict was resolved.
+- The second check ran once with Haiku and agreed with all four items.
+- The repeated-read limit refused 20 calls.
+
+**What went wrong:**
+1. **All four figures came from the company's own disclosure.** Page 112 is the Paragraph 9.25A *Disclosure of Financial Data for Shariah Screening*. The figures were recorded in round 2, before figures had to say where they came from.
+   - The new rule refused a new group total income part built on them, but round 2's parts still counted. So the ratio rested on the company's own numbers.
+   - The audited statement of profit or loss (page 74) shows the same amounts. Haiku never went there, partly because its case summary did not show where each figure came from.
+   - The answer was right only because the two sources agree.
+2. **It kept looking for something that is not there.** The report has no share-of-profit line. A question could cover figures but not a missing part of group total income, so the to-do item never cleared. About 20 turns went on searching for it.
+3. **It went in circles on one classification.** It withdrew and re-proposed the same *alcohol* classification five times (C3 to C7), and tried six times to withdraw records already withdrawn.
+4. **The second check passed the disclosure figures.** It agreed with group total income parts taken from page 112. Its input showed no source for those old records, and nothing told it that page was the company's disclosure.
+
+**Decisions:**
+
+1. **Audited figures only, enforced where the ratio is calculated.** Every classification and group total income part is checked when the ratio is worked out, not only when it is proposed. Anything resting on a figure that is not from the audited statements or notes (the company's disclosure, elsewhere in the report, or a source never recorded) is left out of the ratio. It is listed as *not counted* with the reason, in the ratio's issues and in the view's "Still open" list.
+   - The to-do list tells Haiku to take the same amount from the audited statements and move the item there. Finish waits for that, unless a question covers the figure.
+   - Classifying a figure that is not audited is now refused when proposed. Before, only a *permissible* label on one was refused.
+   - The company's own label still works through `company_label`, the admission rule and `compare_with_disclosure`.
+   - Haiku's case summary now shows each figure's source (`not_recorded` for old records).
+   - *Why at calculation time too:* a rule applied only when something is proposed misses records made before the rule existed, which is exactly what happened here.
+   - *Trade-off:* if the audited accounts do not show an amount separately and only the company's disclosure does, the ratio leaves it out and the reviewer sees it as not counted. The company's admission is a lower bound on its non-compliant income, so the M5 review may let a person count it.
+2. **A question can say a part of group total income is not in the report.** `record_question` takes `components` (revenue, other income, share of profit).
+   - A question naming a missing part clears that to-do item.
+   - The ratio's issues then read *"No share of profit in group total income: question Q1 says the report does not show it. A person confirms this."*
+   - Missing is still not zero: nothing is recorded as zero, and the reviewer confirms the absence.
+3. **A withdrawn classification can be proposed again once per session.** That allows a real correction, such as better evidence. A second re-proposal of the same policy for the same figure is refused; the refusal points to a question (so a person decides) or a different policy.
+   - Withdrawals now record the session that made them, and a classification's withdrawal result states the limit.
+   - *Not done:* limiting withdrawals themselves, because changing a policy requires withdrawing first.
+4. **The second check is told where each figure comes from.** Each figure carries:
+   - `source_kind` (`not_recorded` for old records);
+   - `page_is_company_disclosure`, worked out by code from the page text (the same markers as layer 3), so it does not rely on what Haiku said.
+
+   Its rules: *disagree* with a group total income part that is not an audited figure; *cannot tell* for a classification of a figure that is not audited. Prompt `verifier-v2`. If it still misses one, decision 1 keeps the figure out of the ratio anyway.
+
+**Other changes:**
+- Prompt `investigator-v5`.
+- 62 backend tests, including 4 new ones: audited figures only, a question covering a missing part, the re-proposal limit, and the second check's view of sources.
+- This replaces 11.10's narrower rule that only a *permissible* label on a disclosure figure is refused.
+- Round 2 and 3 records for Heineken were cleared at the user's request, so round 4 starts without figures that have no recorded source.
+
+**Still open:** Haiku kept retrying reads after they were refused. Each refusal is cheap, and most of the retries came from the uncleared share-of-profit item. If round 4 still shows it, a session could stop after several turns of refused calls only.
+
+### 11.12 Fourth live investigation: audited figures, three gaps closed (prompt v6)
+
+**What happened.** Round 4 on the Heineken report started without earlier records:
+- 16 turns, about US$0.025 (round 3: 48 turns, ~$0.068);
+- provisional ratio 99.77% (revenue 2,798,448 ÷ 2,804,878, RM'000); finished as *waiting for evidence*.
+
+**What worked:**
+- Both figures came from the audited income statement (page 74), not the company's disclosure.
+- The missing share of profit was settled by a question with `components`.
+- The word check sent back a *permissible* label whose explanation mentioned brewing.
+- Only 4 repeated reads were refused (20 in round 3), and there were no withdraw-and-repropose loops.
+
+**What it missed:**
+1. **Its revenue classification cited only the revenue line.** Revenue was classified as alcohol, but cited only the figure's own row. The evidence did not show the business is brewing (page 96 does), so the second check said *cannot tell* and the item went to the reviewer.
+2. **It never compared its figures with the company's disclosure.** The disclosure is on pages 112–113, but the to-do list only asked for comparisons of disclosure figures already recorded. Haiku recorded none, so nothing asked.
+3. **Finance income (1,010) was left out of group total income, silently.** The company's own table includes it (total 2,805,888), which would make the ratio 99.73%. Nothing checked that every income line was either in the total or explained.
+
+**Decisions:**
+
+1. **A classification must cite evidence of the activity, not only the figure.** Code checks that at least one cited element is a heading or paragraph, or a table element on another page, and is not part of the figure's own evidence. Otherwise the classification is refused, with a pointer to the business description, principal activities or the note's text.
+   - Why in code: the prompt already asked for this (v4) and was not followed.
+   - Limit: the code checks that a describing text is cited, not that the text is about the right activity. The second check reads it and judges that.
+2. **An uncompared company disclosure is an open item that blocks finishing.** Code finds the disclosure pages with the layer 3 markers (pages 112 and 113 for Heineken; no other page matched).
+   - While none of its figures has been compared, the to-do list asks Haiku to record them and run `compare_with_disclosure`.
+   - Finish waits for that, unless a question marked `about_disclosure` explains why they cannot be matched.
+   - The view lists it under "Still open".
+3. **Income left out of group total income must be explained.** This works in two ways:
+   - *Every income line accounted for.* An audited component figure must be a part of group total income, reconciled into a figure that is (as Note 28's lines are reconciled into other income), or covered by a question with its `fact_ids`. Otherwise it is listed as left out and blocks finishing. The prompt now asks Haiku to record every income line of the audited income statement, including finance or interest income and dividend income.
+   - *The company's own total as a check.* When Haiku records the company's stated group total income (`company_label: total`), code compares it with the sum of the audited parts. A difference ("an income line may be left out or counted twice") is listed, blocks finishing unless a question explains it, and appears under "Still open".
+
+   This catches a silently dropped line even if Haiku never recorded it, provided the disclosure is compared, which decision 2 now requires.
+
+**What is still a person's call:** whether finance income belongs in group total income. The rules make Haiku either include it or say why not; the reviewer decides.
+
+**Other changes:**
+- Prompt `investigator-v6`.
+- 65 backend tests, including 3 new ones: activity evidence, left-out income, and the company's stated total against the audited parts.
+- The finish test now meets the disclosure rule.
+- The test report's directors' report gained a one-line business description, so the scripted run cites the activity. That run also records the company's stated total (52,500, matching the audited parts).
+
+### 11.13 Fifth live investigation: a pass-like ratio for a brewer (prompt v7)
+
+**What happened.** Round 5 on the Heineken report, started without earlier records, stopped at the 60-turn limit (about US$0.10). Most of the figures work went right:
+- revenue (2,798,448), other income (6,430) and finance income (1,010) were all taken from the audited income statement (page 74);
+- their total, 2,805,888, equals the company's own stated total, so the 11.12 checks closed round 4's gap;
+- the company's disclosure was recorded and compared (both lines matched);
+- the missing share of profit was explained by a question;
+- the second check changed finance income from *conventional finance* to *conventional interest*, and asked whether finance income belongs in group total income (a reviewer's call).
+
+**What went wrong:**
+1. **The view showed 0.036% for a brewer.** Revenue was never classified, so only finance income counted as non-compliant, and a ratio was still calculated. A ratio that leaves out unclassified income can look like a pass when the true figure is about 99.8%. This was the most dangerous outcome of any round so far.
+2. **Haiku twice proposed *permissible* for beer revenue.** Its own explanation said "malt liquor brewing", so the word check (layer 1) refused both. The prompt never said plainly that a prohibited activity stays non-compliant when it is the company's core business.
+3. **It ran out of turns.** From turn 13 to turn 50 it added no record:
+   - Of 64 `read_evidence` calls, 32 were refused repeats. Haiku sees only its last 8 tool results, and the refusal told it the text was "in your earlier tool results", which by then it could not see. Its reading log listed only the IDs it had read, not the text.
+   - Searches for the business description ("principal activities brewing") found nothing, because search requires every word and the report's wording differs ("principal activity", "focussed only in malt liquor brewing"). It found page 96 only at turn 57.
+   - Its first classification attempt (turn 51) cited only a table on the figure's own page and was refused by the 11.12 evidence rule. The second (turn 59) cited page 96 but chose *permissible*. One turn was left.
+
+**Decisions:**
+
+1. **No ratio while income is unclassified.** If any audited income figure is unclassified, `ratio_percent` is empty and the calculation is marked incomplete. It shows a range instead:
+   - from the classified items alone;
+   - to the figure if every unclassified or undecided item were non-compliant in full.
+
+   "Below 5%" is stated only when even the top of the range is below 5%, and "5% or more" only when the classified items alone reach it. Otherwise it says the outcome depends on the unclassified items.
+   - For round 5 this would have shown "0.04% – 100%", not a pass-like 0.04%.
+   - For the test report, with rent and dividends still open, it shows 0.23% – 4.10%: below 5% either way, which is useful.
+   - A figure covered by a question is still unclassified, so it still keeps the ratio incomplete.
+   - Undecided items (*needs your decision*) are counted in full at the top of the range, because the reviewer may decide differently from the proposal.
+   - The view labels the range "Incomplete: possible range".
+2. **Fewer wasted turns.** The cause comes first; a stop is the backstop.
+   - *The reading log holds what was read.* Haiku's `already_done` now carries the text of the evidence it has read (the 40 most recent, 300 characters each) and, for each search, how it matched, how many results it found and the first three. The repeated-read refusal now points there, so it is true. The cost is a few thousand input tokens per turn at Haiku prices.
+   - *A turns-left notice.* With 8 turns or fewer left, the to-do list starts with "Only N turns left. Stop searching: propose classifications from the evidence you have, record questions for what you could not find, then finish."
+   - *A stop after refused turns.* After 3 turns in a row in which every call was refused, the session stops as `paused_refused` with the last refusal as its reason. The second check still runs and the reviewer sees it as a stopped round, like the turn limit. In round 5 this would have fired once (turns 48–50); the two changes above are what address the cause.
+3. **Search falls back to the closest matches.** For the investigator only, if no passage contains every word, passages containing the most of the words are returned, each with the words it matched. The result is marked `"match": "some words"`, with a note that words must match exactly (activity is not activities).
+   - The reviewer's search box still requires every word, so a search there means what it says.
+   - Not done: stemming (activity ≈ activities). It would change the search index and how the reviewer's searches behave; the prompt instead suggests other wording.
+4. **The prompt states that a prohibited activity is never permissible.** Income from an activity in a non-compliant category takes that category's policy even when it is the core business, the main or only revenue, or what the company calls ordinary operations. A brewer's revenue is SC-BI-ALCOHOL, and *permissible* is only for activities in none of those categories.
+   - The policy list sent every turn now includes each policy's one-line rule, not only its title.
+   - The word check (layer 1) stays as the code-level stop, since a prompt can still be ignored.
+
+**Other changes:**
+- Prompt `investigator-v7`.
+- 70 backend tests, including 6 new ones: no ratio while income is unclassified; the reading log keeping text and search results (plus the prompt and policy rules); the search fallback; the stop after refused turns; and the turns-left notice.
+- The ratio-range test now classifies the group total income figures first, since an unclassified revenue line makes any ratio incomplete.
+- The browser suites were not run: they start their own servers on ports 8000 and 5173, which the user's servers were using.
+
+### 11.14 Sixth live investigation: first complete result, three leaks closed (prompt v8)
+
+**What happened.** Round 6 on the Heineken report, started without earlier records, finished in 37 turns, about US$0.08, as *waiting for evidence* (share of profit). It was the first round to work end to end:
+- **The ratio was complete:** 99.77%, or 100% if the reviewer confirms the one item awaiting a decision.
+- **The figures were right:** revenue 2,798,448, other income 6,430 and finance income 1,010, all from the audited income statement (page 74). They add up to the company's own stated total of 2,805,888.
+- **The classifications were right:**
+  - revenue is *alcohol*, citing page 70 ("principally engaged in the production … of beverages, primarily alcoholic"), and the second check agreed;
+  - finance income is *conventional interest*, and the second check agreed;
+  - other income is *alcohol*, which the second check sent to the reviewer because nothing shows what that income is. That is a fair flag.
+- **The disclosure was compared:** the company's "liquor" line matched audited revenue.
+
+The cost per turn rose against round 5 (the reading log adds input), but the round used fewer turns.
+
+**What was still wrong:**
+1. **19 repeated reads were refused, almost all of two tables.** Page 113's non-compliant table was read 13 times and page 74's income statement 8 times. The reading log (11.13) kept the first 300 characters of each item. For an extracted table those are column-header padding and dashes, with no figures, so Haiku re-read the table to see its numbers.
+2. **The same disclosure comparison was run four times**, which recorded three identical checks (K1 to K3).
+3. **A question could lift finish blocks from unrelated figures.** Haiku's share-of-profit question named revenue, other income and finance income in `fact_ids`, and a figure named in an open question no longer blocks finishing. Here all three were already classified, so nothing was hidden; in another report an unclassified figure could be.
+
+**Decisions:**
+1. **Tables are kept in the reading log with their figures.** A table read through `read_evidence` is logged without its layout: separator rows dropped, padding removed, one line per row with cells joined by `|`, and up to 1,500 characters instead of 300. Page 74's 3,501-character table becomes rows like `Revenue | 13 | 2,798,448`. Other text keeps the 300-character limit. This addresses the cause; the repeated-read refusal and the three-refused-turns stop stay as backstops.
+2. **Repeating a comparison returns the earlier result.** `compare_with_disclosure` on a pair already compared returns the existing check (status, difference, problems) with a note that nothing new was recorded. Neither figure can change without being withdrawn, so the result is the same.
+3. **A question may name only figures that still have something open.** `record_question` refuses `fact_ids` that have nothing unresolved and says why. A figure counts as open if it is:
+   - unclassified;
+   - not counted (not audited);
+   - left out of group total income;
+   - a company total that differs from the audited parts.
+
+   The question can still be asked without those IDs. The view also shows, under each figure, the open question that leaves it unresolved, so the reviewer sees what a question is covering.
+   - Limit: code cannot tell whether an open figure named in a question is actually what the question is about. The view's "Left open by question" line is how the reviewer checks that.
+
+**Other changes:**
+- Prompt `investigator-v8`, adding the `fact_ids` rule.
+- 73 backend tests, including 3 new ones: the table text in the log (a Heineken-shaped table and the test report's Note 28 table read through the tool), a repeated comparison recorded once, and a question refused for figures with nothing open.
+- Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
+
+### 11.15 Seventh live investigation: a rule that refused good evidence, and comparisons that made no sense (prompt v9)
+
+**What happened.** Round 7 on the Heineken report finished in 45 turns, about US$0.10, as *waiting for evidence* (share of profit). It reached the same complete, correct result as round 6: 99.77%, or 100% if other income is confirmed as alcohol.
+- Finance income (1,010) now came from Note 14 on page 94, which describes it as "Interest income received from deposits placed with licensed banks".
+- Revenue was classified *alcohol* citing the principal activity (page 70); finance income was classified *conventional interest*; the second check agreed with both.
+- The 11.14 fixes held: repeated reads fell from 19 to 9, no question named settled figures, and no comparison was recorded twice.
+
+**What went wrong:**
+1. **The 11.12 evidence rule refused good evidence five times.** For finance income, Haiku cited the note's own line, "Interest income received from deposits placed with licensed banks", on page 94. That line is exactly the description of the activity. The rule accepted table text only from a page other than the figure's, so it refused. Haiku then added an unrelated paragraph (the brewing business description) to get the bank-interest classification through.
+2. **Two comparisons made no sense:**
+   - audited revenue against the company's *total* income: "differs by 7,440";
+   - audited other income against the company's *alcohol revenue* line: "differs by 2.79 billion".
+
+   Both would have shown the reviewer "the company's figure differs from the audited one", which was untrue. The first also made Haiku record, then resolve, a contradiction. The question Haiku seemed to be asking (does the company declare as much non-compliant income as was found?) is real, but pairing single lines cannot answer it.
+3. **Finance income was added to group total income twice** (D3 and D4). The sum was right only because the calculation already skips a second part for the same figure.
+
+**Decisions:**
+1. **A table line that says what the income is counts as evidence of the activity, on any page.** The rule now accepts:
+   - a heading or paragraph;
+   - a table line with no figures and at least three words that are not generic income-line words (revenue, income, other, operating, finance, total, sales, turnover, contracts, customers and similar), on any page;
+   - a whole table on another page.
+
+   It still refuses the figure's value, a bare number, and the whole table on the figure's own page (which contains the figure itself).
+   - "Interest income received from deposits placed with licensed banks" and "Rental income from cinema tenants" pass. "Revenue", "Finance income", "Other operating income" and "Revenue from contracts with customers" do not, so round 4's problem (citing only "Revenue") stays closed.
+   - The test uses a fixed word list rather than the investigator's label for the figure. That way the result does not depend on how Haiku named it: a figure labelled with the note's own wording would otherwise have its own description refused.
+   - Limit: the check is about the words, not their truth. Whether the description fits the policy is still for the second check and the reviewer.
+2. **Comparisons are like for like, and the company's totals are compared in code.**
+   - `compare_with_disclosure` refuses the company's stated total income: it is already compared with the audited parts (11.12).
+   - It refuses pairing a line with a total.
+   - It refuses comparing one company line with a second, different audited line. A company line corresponds to one audited line; a wrong pairing is withdrawn first.
+   - **New automatic check:** the company's declared non-compliant income (all its figures labelled non-compliant) against the non-compliant income found in the audited figures (classified items at their proposed factors, decisions pending included).
+     - *The company declares less than was found* is a finding for the reviewer: it may be under-declaring, or a classification may be wrong. It does not block finishing; it is listed in the issues and under "Still open". This is the cross-check that addresses the concern behind layer 3, that a company may understate its non-compliant income.
+     - *The company declares more than was found* means an audited non-compliant line is missing, unclassified or classified permissible. It blocks finishing until it is found or a question covers the company's figures.
+   - On round 7's records, the comparison finds that Heineken declares RM2,798,448k but the audited classifications come to RM2,805,888k, which is RM7,440k more: other income (classified alcohol, awaiting a decision) and the interest on bank deposits. That is a real finding for the reviewer, where round 7 showed two false alarms.
+3. **A figure is part of group total income once.** `propose_denominator` refuses a second part for a figure that already has one; a wrong component is withdrawn first.
+
+**Other changes:**
+- Prompt `investigator-v9`: like-for-like comparisons, automatic total and non-compliant comparisons, one part per figure, and what counts as activity evidence.
+- 76 backend tests, including 3 new ones: a descriptive note line accepted where a bare line name and the figure's own table are refused; the declared non-compliant comparison in all three directions; a figure counted once in group total income.
+- The disclosure test now checks the like-for-like refusals, and uses a misread unit for a genuine *differs* case.
+- Checked read-only against round 7's real data before clearing it: the page 94 line is accepted, and the comparison gives the RM7,440k finding.
+- Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
+
+### 11.16 Eighth live investigation: bank interest called permissible, and company figures mislabelled (prompt v10)
+
+**What happened.** Round 8 on the Heineken report finished in 37 turns, about US$0.085, as *waiting for evidence* (share of profit). The result was complete and right: 99.77%, or 100% if other income is confirmed as alcohol.
+- All three income lines came from the audited accounts, and finance income cited Note 14's own line, which the 11.15 rule now accepts.
+- Only one read was refused, and there were no duplicate parts or comparisons.
+- Two items await the reviewer:
+  - other income as *alcohol*: nothing in the report says what it is;
+  - finance income as a part of group total income: the second check could not tell whether it is separate from other income.
+
+**What went wrong:**
+1. **Bank interest was labelled *permissible*.** Haiku proposed *permissible* for "interest received from deposits with licensed banks", reasoning that it "is not conventional interest from lending".
+   - The word check (layer 1) missed it. Its interest list covered "interest income", "conventional deposits", "fixed deposits" and "conventional bank", not this wording.
+   - The second check (layer 5) disagreed and changed it to *conventional interest*, flagged for the reviewer, so the result was right.
+   - It is the same kind of error as round 5's *permissible* beer revenue, stopped this time only by the last layer.
+   - The policy note already says Islamic profit must be told apart from conventional interest; the prompt did not say that interest on deposits is conventional interest.
+2. **Company figures were mislabelled, raising a false alarm.**
+   - Haiku recorded the company's "Other income" line (6,430) with `company_label: total`. The 11.12 check then reported the company's total differing from the audited parts by 2.8 billion. That blocked finishing, and Haiku spent turns on questions about whether the company had mislabelled its own table.
+   - It also took the company's "non-compliant" revenue from the total income table (page 112), not the company's non-compliant table (page 113). The amounts happened to agree.
+   - Code could not tell, because the figure's evidence was the whole table: the amount appears in it, but nothing checked which row it was on.
+
+**Decisions:**
+1. **The word check recognises interest in its usual wordings.** Any one of these now marks an explanation as mentioning interest:
+   - "interest" followed by income, received, receivable, earned, on or from;
+   - deposits or placements (placed) with, in or at (licensed, conventional or financial) banks or financial institutions;
+   - "licensed bank(s)"; fixed deposits; conventional deposits or banks.
+
+   A *permissible* label with such words is refused, or needs a person if confirmed with a reason (layer 1, unchanged). "Interest in associates" (an equity interest) does not match.
+   - The prompt now says: interest is conventional interest when the report calls it interest, including deposits with licensed banks, fixed deposits and placements. Islamic deposits earn profit (hibah, profit rate, Mudharabah, Wadiah) and say so. Interest is never permissible because it comes from deposits rather than lending. If the report does not say whether finance income is interest or Islamic profit, record a question.
+2. **The company's labels must be what its own table says.** When a figure's evidence is an extracted table or table cell, code finds the rows where the amount appears and reads each row's label from the cells. Both extraction backends store cells as elements with their row and column; a Docling table's embedded cell list is the fallback. The labels are stored with the figure (`row_labels`) and shown to Haiku.
+   - `company_label: total` needs `role: total`, and the amount must be on a row labelled as a total. The company's "Other income" row is refused; its "Total" row (2,805,888) is accepted.
+   - `company_label: non_compliant` needs the table to call the amount non-compliant (non-compliant, non-permissible, non-halal, not Shariah-compliant). The total income table on page 112 is refused; page 113's *Shariah Non-Compliant Activities* table, with the liquor line, is accepted.
+   - The prompt says the same: a line in the company's total income table is `not_stated`.
+   - Checked read-only on round 8's records before clearing them: both mislabels are refused, and the correct rows are accepted.
+   - Limit: a figure given as a loose number (not inside an extracted table) has no rows to read, so only the role rule applies to it.
+
+**Other changes:**
+- Prompt `investigator-v10`.
+- 78 backend tests, including 2 new ones: interest wordings and a *permissible* label on bank-deposit interest sent back; and company labels checked against the company's table (total on a non-total row, total without role total, non-compliant from a table that does not say so, and the correct rows accepted).
+- Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
+- These changes were written before the user asked for them. The user then chose to keep them.
+
+### 11.17 Ninth live investigation: dropped calls re-sent, a heading accepted as a description, and the second check asking what code already knew (prompt v11, verifier v3)
+
+**What happened.** Round 9 on the Heineken report was the best run so far: 31 turns, about US$0.074, ending as *waiting for evidence*.
+- All three audited income lines were recorded and are parts of group total income:
+  - revenue 2,798,448 (page 74), classified as *alcohol*;
+  - other operating income 6,430 (page 74);
+  - finance income 1,010 (Note 14), classified as *conventional interest*.
+- Every company figure had the right label, all four comparisons matched, and the second check changed nothing.
+- Other income was left unclassified with a question. Haiku tried *permissible* twice, citing only the income statement, and the evidence rule refused both. So the ratio is shown as incomplete: 99.77% to 100%, over 5% either way.
+- New finding for the reviewer: the company declares RM 2,798,448k as non-compliant, RM 1,010k less than the audited figures show, because it does not list the bank interest.
+
+**What went wrong:**
+1. **Calls over the limit were dropped, then the wrong calls were re-sent.**
+   - Haiku sent nine calls in turn 13. The first five ran and the other four came back as *refused* with "At most 5 tool calls per turn".
+   - The limit was in code only, never in the prompt.
+   - In turn 15 Haiku re-sent three figures that had already been recorded in turn 13, and they were refused as duplicates.
+   - Together, these caused 7 of the run's refusals.
+2. **A bare heading passed as a description of the activity.**
+   - Finance income's classification was accepted because Haiku cited the heading "14. FINANCE INCOME". Since 11.12, any heading or paragraph counted.
+   - Table lines had to pass a word test (11.15), so "Finance income" as a table line was refused while the same words as a heading were accepted. "13. REVENUE" would have passed the same way.
+   - Haiku had first cited Note 14's table, which is also the figure's own value evidence. It was refused without its rows being read, although its only row says "Interest income received from deposits placed with licensed banks". `read_page` shows tables but not their cells, so Haiku could not cite that row on its own without searching for it. It reached for the heading instead.
+3. **The second check asked the same question for the fourth round in a row.**
+   - It flagged finance income as a part of group total income, unable to tell whether it was already inside other income.
+   - Code had already settled this: the company's own stated total (2,805,888) equals revenue + other income + finance income. The second check was never told.
+
+**Decisions:**
+1. **Calls over the limit are *not run*, not refused, and the reply says which calls ran.**
+   - They get their own status, `not_run`. The reply says: "this was call 6 of 9. Calls 1-5 of turn 13 did run: do not send them again. Send this call again in a later turn if you still need it."
+   - The prompt states the limit: at most 5 calls run per turn; a not-run call may be sent again later; a call that ran must never be sent again.
+   - A turn whose calls were all refused or not run still counts towards the three-turn stop (11.13).
+   - The view counts not-run calls apart from refused ones.
+2. **Headings and paragraphs face the same word test as table lines.**
+   - A heading or paragraph counts only if it has at least three words that are not generic income-line words. Unlike a table line, it may contain figures such as note numbers and years.
+   - So "14. FINANCE INCOME", "13. REVENUE" and "28. Other income (continued)" are refused, and "Note 9: Interest income from fixed deposits with licensed banks" is accepted.
+   - The table holding the figure, including a whole table that is itself the figure's value evidence, now counts when the figure's own row label passes the test. Code finds that row from the extracted cells, as in 11.16.
+   - Note 14's table therefore counts for finance income on the strength of its interest row. The income statement on page 74 does not count for other income, because its row is only "Other operating income".
+   - Checked read-only on round 9's records before clearing them:
+     - revenue's classification is still accepted;
+     - finance income is accepted from Note 14's table and refused from the heading alone;
+     - both *permissible* attempts for other income are still refused.
+   - Limit: the word test checks that text says more than a line name, not that what it says is relevant. A heading such as "Directors' report, part 1" passes. Relevance stays with the second check and the reviewer.
+3. **The second check is given the reconciliation code has already done.**
+   - Its input now has a `group_total_income_check`, marked as computed by code. It lists:
+     - each audited part (its record, figure, component and amount);
+     - their sum;
+     - each group total income the company states, with whether it matches the sum;
+     - any audited income lines left out of the parts.
+   - The provisional calculation now also lists the company totals that match (`company_total_checks`), not only those that differ.
+   - The second check's prompt says: when a stated total matches, the parts are separate lines that make up the company's own total, so do not answer *cannot tell* or *disagree* on the grounds that one part may be inside another or that a part may be missing. When it does not match, code already reports the difference; judge each part on its own evidence.
+   - For round 9 this check shows D1 + D2 + D3 = 2,805,888,000, matching the company's total (F7).
+   - Limit: the company's total is its own self-report. Matching it shows the parts are consistent with how the company itself adds up its income; it does not prove the company's total is right.
+
+**Other changes:**
+- Prompt `investigator-v11`; verifier prompt `verifier-v3`. Each figure shown to the second check now includes its ID.
+- The scripted end-to-end test cited the heading "28. Other income" to classify interest. It now cites Note 28's table, whose interest row describes the income.
+- 81 backend tests, including 3 new ones:
+  - calls over the limit are not run, the reply says which calls ran, and they do not count as a refused turn;
+  - a heading that only names the line is refused, while the figure's own table is accepted when its row describes the income (also when that table is the figure's value) and refused when the row is a bare name;
+  - the second check is told the parts add up to the company's total, and told when they do not.
+- Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
+
+### 11.18 Tenth live investigation: a to-do item the tools refuse, figures in the wrong currency, and repeated questions (prompt v12)
+
+**What happened.** Round 10 on the Heineken report reached the same result as round 9, ending as *waiting for evidence*, in 41 turns for about US$0.097.
+- The result: incomplete, 99.77% to 100%, because other income is open with a question. Over 5% either way.
+- The audited parts add up to the company's stated total.
+- The company does not list its RM 1,010k bank interest as non-compliant.
+- The three fixes from 11.17 held:
+  - no turn went over five calls;
+  - finance income was classified first time from Note 14's table, and the guess *permissible* for other income was refused;
+  - the second check agreed with all five items, quoting the code's total-income check.
+
+**What went wrong:**
+1. **The to-do list asked for something the tools refuse.**
+   - Every company figure not yet compared got the item "find the audited figure and run compare_with_disclosure", including the company's stated group total income.
+   - `compare_with_disclosure` refuses that total, correctly, because it is compared automatically with the audited parts (11.12, 11.14).
+   - Haiku followed the list from turn 10 to turn 40: 9 refused comparisons with the total, and 6 repeats of the one comparison that worked. That is about a third of the run.
+   - The two rules were written at different times and never checked against each other. This was a code fault, not a model fault.
+2. **Every figure was recorded in euros.**
+   - The report states its figures in RM'000. Haiku recorded all five figures as EUR, apparently from the company's Dutch parent. The only euro mentions in the report are in a director's biography (page 13) and a foreign-currency risk note (page 104).
+   - No code checked the currency.
+   - The ratio was unaffected, because every figure had the same wrong currency, but every figure was shown in euros. One of Haiku's own questions noticed "EUR 6,430 thousand, shown as RM'000" and carried on.
+3. **The same questions were asked again and again.**
+   - Two open questions asked about share of profit.
+   - Three questions asked what other income is: one Haiku marked unanswerable itself, and two stayed open.
+   - The reviewer would see four open questions where two were needed.
+
+**Decisions:**
+1. **One rule decides what is compared automatically, used by both the tool and the to-do list.**
+   - `compared_automatically(fact)` is true for the company's stated group total income.
+   - `compare_with_disclosure` refuses those figures, and the to-do list never asks for them. The company's total is followed up only through the automatic check: its blocking item when it differs (11.12), and nothing when it matches.
+   - A test checks that every comparison the to-do list asks for is one the tool accepts.
+   - Checked read-only on round 10's records before clearing them: the list now reads "Nothing outstanding".
+2. **A figure's currency must be one the report shows for it.**
+   - `propose_income_fact` looks for the currency on the figure's page and in its cited evidence, including the table a cell belongs to.
+   - It recognises:
+     - ringgit: "RM", including RM'000, "MYR" and "ringgit";
+     - euros: "EUR", "€" and "euro";
+     - US dollars: "USD" and "US$";
+     - Singapore dollars: "SGD" and "S$";
+     - pounds: "GBP" and "£".
+
+     Any other currency code must appear as written.
+   - A currency that is not shown is refused, and the message says which currencies the page does show.
+   - The prompt says the currency is the one the report shows (RM is MYR), never one assumed from the company's name or parent.
+   - Checked read-only on round 10's calls: every EUR figure on pages 74, 94, 112 and 113 is refused, and the same figures in MYR are accepted.
+   - Limit: a page that shows two currencies (such as page 104's currency-risk table) accepts either. The check catches a currency that is not there at all, not a wrong column.
+3. **A question is asked once while it is open.**
+   - A question asks about its figures (`fact_ids`), its parts of group total income (`components`) and, if `about_disclosure`, the disclosure. A new question that asks only about things open questions already cover is refused, naming those questions and pointing to `update_question`.
+   - A question that also asks about something new is allowed, and so is a question asked again after the earlier one was answered or marked unanswerable.
+   - The prompt says to ask each question once.
+   - Checked read-only on round 10's calls: the share-of-profit question and the other-income question are each recorded once, and the three repeats are refused.
+
+**Other changes:**
+- Prompt `investigator-v12`.
+- 84 backend tests, including 3 new ones:
+  - the company total is never asked to be compared, and every comparison the list asks for is accepted by the tool;
+  - a figure in a currency the page does not show is refused, plus the currency patterns (RM'000 and "ringgit" are ringgit; "RMB" and "FORM" are not; "US$" is not Singapore dollars);
+  - a question is asked once while it is open.
+- No frontend change.
+- Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
+
+### 11.19 Eleventh live investigation: the disclosure skipped by an early question, a cut-off table for the second check, and a false double-counting warning (prompt v13, verifier v4)
+
+**What happened.** Round 11 on the Heineken report was the shortest and cheapest run so far: 14 turns, about US$0.032, and 3 refused calls. It ended as *waiting for evidence*.
+- The result: 99.77%, marked complete; 100% if other income is confirmed as alcohol. Over 5% either way.
+- The fixes from 11.18 held:
+  - every figure was in ringgit;
+  - no question was asked twice;
+  - no turns were spent comparing the company's total.
+- Revenue is classified as *alcohol* and finance income as *conventional interest* (from Note 14's table), and the second check agreed with both.
+- Other income was proposed as *alcohol* from the company's principal activity. The second check could not tell, because nothing shows what other income consists of, so it awaits the reviewer.
+
+**What went wrong:**
+1. **The company's own disclosure was skipped.**
+   - In turn 5, before reading pages 112 and 113, Haiku recorded a question with `about_disclosure`. Such a question lifts the "not compared" block (11.12), because it is meant for disclosure figures that cannot be matched.
+   - No company figure was ever recorded or compared. Later Haiku passed a page element's evidence ID to `compare_with_disclosure` and was refused twice with "is not a income fact".
+   - The finding from rounds 9 and 10 was lost: the company leaves its RM 1,010k bank interest off its non-compliant list.
+2. **The second check was given a cut-off table.**
+   - It could not tell whether finance income was a separate line, because "the quoted page 74 excerpt … is truncated before any finance income line".
+   - It was right. The table is 3,501 characters, mostly padding; the second check received the first 1,500, and the finance income line starts at character 2,268.
+   - The reading log has compacted tables since 11.14, but the second check's evidence did not.
+3. **A false double-counting warning.**
+   - Revenue and finance income both cite page 74's table as their value. The provisional calculation warned "several numerator facts cite the same value evidence: possible double counting".
+   - They are different rows with different amounts.
+
+**Decisions:**
+1. **Disclosure figures come before a question about the disclosure.**
+   - `record_question` with `about_disclosure` is refused while no figure from the company's disclosure is recorded. The refusal names the disclosure pages and says to record the figures first, then compare.
+   - The to-do list counts such a question only once a disclosure figure is recorded.
+   - The way out stays open: if the disclosure pages hold no extracted figure (`disclosure_has_figures`), there is nothing to record, and the question is accepted as before. Without that exit, an unreadable disclosure page would leave nothing to record and the question refused: a dead end of the kind 11.18 removed.
+   - Passing an evidence ID where a fact ID is expected now gets "That is an evidence ID. Record the figure first with propose_income_fact, then use the fact ID it returns".
+   - The prompt says the same.
+   - Checked read-only on round 11's records before clearing them: the turn 5 question would be refused, and the to-do list again blocks finishing until the disclosure is compared.
+2. **The second check gets tables without padding, and the row of each figure.**
+   - Table evidence is compacted (one row per line, padding and separator rows removed, as in the reading log) and sent up to 4,000 characters (`TABLE_CHARS`). Other text keeps the 1,500-character limit.
+   - Each figure carries `row_labels`, the label of its row read by code from the table's cells (11.16). The prompt explains both.
+   - Checked on round 11: page 74's table now arrives whole (1,113 characters), with "Finance income | 14 | 1,010" as its own line, and finance income's figure names its row.
+3. **Double counting means the same amount from the same evidence.**
+   - The warning now compares evidence and amount together, and names the figures concerned. Two rows of one table are two figures.
+   - Checked on round 11: the warning no longer appears.
+
+**Other changes:**
+- Prompt `investigator-v13`; verifier `verifier-v4`.
+- The existing finish test used a disclosure question in place of recording the disclosure; it now records the company's total first.
+- 87 backend tests, including 3 new ones:
+  - a disclosure question is refused before its figures are recorded and accepted after, with the evidence-ID hint;
+  - a disclosure page without readable figures can still be explained by a question;
+  - the second check sees whole compacted tables and each figure's row, and two rows of one table raise no double-counting warning.
+- No frontend change.
+- Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
+
+### 11.20 Twelfth live investigation: the disclosure counted as compared after one line, and a withdrawn figure that left its classification behind (prompt v14)
+
+**What happened.** Round 12 on the Heineken report took 14 turns and 50 calls: 41 ran, 6 were refused and 3 did not run because they were over the per-turn limit. It ended as *waiting for evidence* (the open question about share of profit).
+- The result is right: 99.77%, or 100% if other income is confirmed as alcohol. It uses audited figures only.
+- The fix from 11.19 held: Haiku read pages 112 and 113 and recorded the company's figures before asking anything about the disclosure.
+- The company's stated total income (2,805,888) matched the audited parts, and the second check was told so.
+- The second check agreed with everything except other income proposed as *alcohol*. Nothing shows what other income consists of, so it awaits the reviewer.
+
+**What went wrong:**
+1. **The disclosure counted as compared after one line, so the under-declaration finding was lost again.**
+   - Page 113 lists only liquor (2,798,448) as Shariah non-compliant income. The audited bank interest (1,010) is not on it: that is the finding from rounds 9 and 10.
+   - Haiku tried to record page 113's total as `company_label non_compliant`, but it was the 6th call of a turn and did not run. In the next turn Haiku sent calls 7 and 8 again, but not call 6.
+   - The to-do list did not catch it. A disclosure counted as compared once *any* `disclosure_check` existed (11.12), and Haiku had compared the company's interest line on page 112 with the audited finance income (matched). The comparison that carries the finding, the company's declared non-compliant total against the non-compliant income found (`non_compliant_comparison`, 11.15), needs page 113's figure, which was never recorded.
+2. **A withdrawn figure left its classification live.**
+   - Haiku recorded the finance income a second time from Note 14 (F4) and classified it. The numerator then counted the interest twice, and the ratio rose to 100.04%.
+   - Haiku saw it (F4 was listed as left out of group total income) and withdrew F4. Its classification C3 stayed *proposed*, so the records and Haiku's case summary still showed a live classification of a figure that no longer existed.
+3. **Wasted calls:** four refused proposals repeated figures already recorded, one call had a wrong argument name, and one repeated a classification. Each was refused cleanly with a reason, and none did harm, so no rule was added for them.
+
+**Decisions:**
+1. **The disclosure is compared once both figures the code checks are recorded.**
+   - A company's own Shariah disclosure has two figures that code checks against the audited figures: its stated group total income (`company_total_checks`, 11.17) and its declared non-compliant income (`non_compliant_comparison`, 11.15). `DISCLOSURE_PARTS` names them.
+   - `disclosure_parts` finds which of them the disclosure pages show: a table with a figure other than a year (`has_amount`), containing "total income" for the total, and the same non-compliant words `propose_income_fact` requires for `company_label non_compliant` (one test for both).
+   - Every part the report shows must be recorded as a live group figure. Until then `compared_with_disclosure` is false, the calculation lists what is missing (`disclosure_not_recorded`), and a blocking to-do item names each missing figure and its page. Comparing a single line no longer satisfies it.
+   - When the disclosure shows neither (for example an unusual layout), the previous rule applies: a line comparison or a question.
+   - A table that shows only years and "Nil" or "N/A" has nothing to record, so it is not required. *Known limit:* a company that declares nil non-compliant income is then not compared with the interest found; recording a nil declaration is not supported yet.
+2. **A question about the disclosure needs both figures too, with two ways out.**
+   - `record_question` with `about_disclosure` is refused while a part the report shows is not recorded. The refusal names the part and page. The to-do list uses the same test (`disclosure_question_refusal`), so the tool and the list cannot disagree (11.18).
+   - Way out 1, as in 11.19: if the disclosure pages hold no extracted figure, the question is accepted.
+   - Way out 2: if the tools refused a proposal with that `company_label` (a rejected `propose_income_fact` call in this assessment), the report shows the figure but it cannot be recorded, so the question is accepted. Without it, a figure the report shows but the tools refuse would be a dead end. A call that did not run (`not_run`) is not a refusal.
+3. **Withdrawing a figure withdraws what rests on it.**
+   - Its classifications, group total income parts, disclosure comparisons and reconciliations are withdrawn with the reason "Its figure Fx was withdrawn: …" and `withdrawn_with`. The tool's reply lists them (`also_withdrawn`).
+   - Questions and contradictions stay for the reviewer: they may still be relevant, and their text says what they were about.
+4. **The prompt says the same** (`investigator-v14`): record both key figures of the disclosure before finishing; a withdrawn figure takes its classification, part and comparisons with it.
+
+**Checked on round 12's records** (on a copy of the database, before clearing):
+- The to-do list blocks finishing with "The company's own Shariah disclosure shows its declared Shariah non-compliant income … on page 113". `finish` and an `about_disclosure` question are both refused with that reason.
+- Sending turn 8's sixth call again records the figure. The calculation then gives `company_declares_less`: declared 2,798,448k, found 2,805,888k (7,440k more, the interest and the other income pending review), with the under-declaration issue. Nothing blocks finishing after that.
+- Withdrawing F3 withdraws C2, D3, K1 and R1 with it.
+
+**Other changes:**
+- The review page names the disclosure figure not yet recorded under "Not compared with the company's own Shariah disclosure".
+- 91 backend tests, including 4 new ones:
+  - the disclosure counts as compared only once both its figures are recorded, and a matched line is not enough;
+  - a disclosure figure the tools refuse can be explained by a question;
+  - a table of years and "Nil" has no figure to record;
+  - withdrawing a figure withdraws what rests on it.
+- Updated tests:
+  - the finish test and the disclosure-question test now record both disclosure figures;
+  - assertions on the old to-do wording were tightened, so they no longer pass whatever the wording.
+- TypeScript check and production build pass. Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
+
+### 11.21 Thirteenth live investigation: the reference run, and an under-declaration that mixed settled and pending amounts
+
+**What happened.** Round 13 on the Heineken report is the best run so far: 11 turns and 34 calls, none refused and none over the per-turn limit. It ended as *waiting for evidence* (the open question about share of profit).
+- The result is right: 99.77%, or 100% if other income is confirmed as alcohol. It uses audited figures only.
+- The 11.20 fix held. In turn 4 Haiku recorded both of the disclosure's key figures:
+  - the stated total income (2,805,888), which matches the audited parts;
+  - the declared non-compliant income (2,798,448, liquor only).
+- The finding from rounds 9 and 10 is back: the company leaves its bank interest off its non-compliant list.
+- The second check agreed with everything except other income proposed as *alcohol*. Nothing shows what other income consists of, so it awaits the reviewer.
+- One odd call: Haiku recorded a "test" share of profit of 0 and withdrew it itself in the next turn. No harm, so no rule was added.
+- **The records of round 13 are kept** as the reference run for this report, to compare later rounds and other reports against. Rounds 3 to 12 were cleared.
+
+**What was misleading.** The under-declaration was reported as one amount: "the audited figures classified as non-compliant come to 2,805,888, 7,440 more". Haiku's summary repeated it.
+- The calculation counted, as non-compliant found, both the settled classifications and those awaiting a person's decision (11.15). Of the 7,440:
+  - 1,010 is the bank interest. It is settled: audited, called interest by the report, and agreed by the second check. This is the under-declaration.
+  - 6,430 is other income. It counts as non-compliant only if a person confirms it as alcohol; the second check could not tell.
+- The ratio already keeps the two apart (99.77%, and 100% if pending items are confirmed). The under-declaration did not, so a reviewer could read 7,440 as established.
+
+**Decision: the comparison shows settled and pending amounts apart, as the ratio does.**
+- `non_compliant_comparison` keeps `found`, `difference` and `direction`, all including items awaiting a decision, so a declaration that only matches once they are confirmed does not block finishing as *company declares more*. It adds:
+  - `found_settled` and `difference_settled`, from settled classifications only;
+  - `awaiting_decision_fact_ids`, the figures awaiting a decision with a non-zero factor.
+- The issue gives the settled figure first and the pending one after, naming the figures awaiting a decision:
+  - *Settled income above the declaration:* "the audited figures with settled classifications come to …, … more, and …, … more, if F4, awaiting a decision, is confirmed as non-compliant".
+  - *Declaration covers the settled income:* "which covers the audited figures with settled classifications (…). It is … less than the audited figures only if F4, awaiting a decision, is confirmed". It is not called under-declaring.
+  - *Nothing awaiting a decision:* the message is as before.
+- The review page does the same. When the gap depends only on a pending decision, the title reads "The company may declare less non-compliant income, depending on a decision still open".
+- No prompt change. Haiku sees the split in `calculate_provisional`.
+- Checked on round 13's records: declared 2,798,448k; settled 2,799,458k, 1,010k more; 2,805,888k, 7,440k more, if F4 (other income) is confirmed. Nothing blocks finishing.
+
+**Other changes:**
+- 92 backend tests, including 1 new one: an under-declaration keeps settled and pending classifications apart, in all three wordings above. The exact comparison in the existing under-declaration test now includes the new fields.
+- TypeScript check and production build pass. Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
+- The summary Haiku wrote in round 13 ("7,440 less … unexplained") stays as written; it is that run's record.

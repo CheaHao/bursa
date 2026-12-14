@@ -149,22 +149,38 @@ class EvidenceRepository:
             count = db.execute("SELECT count(*) FROM evidence WHERE run_id=?", (run_id,)).fetchone()[0]
         return {**dict(run), "config": json.loads(run["config"]), "warnings": json.loads(run["warnings"]), "pages": pages, "element_count": count}
 
-    def search(self, assessment_id, query, limit=20):
+    def search(self, assessment_id, query, limit=20, partial=False):
+        """Keyword search: every term must match. With partial=True, if no element contains every
+        term, elements containing some of them are returned instead, most terms first, each with
+        the terms it matched (design decisions 11.13)."""
         record = self.store.get(assessment_id)
         # Quote terms rather than executing user-provided FTS syntax. This keeps
         # malformed queries from causing SQL/FTS errors without hiding terms.
         terms = query.split()[:20]
         if not terms or not record["latest_extraction_id"]:
             return []
-        expression = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms)
-        with self.store.connect() as db:
-            rows = db.execute("""
-                SELECT e.data, bm25(evidence_search) AS rank FROM evidence_search
-                JOIN evidence e ON e.id=evidence_search.evidence_id
-                WHERE evidence_search MATCH ? AND e.assessment_id=? AND e.run_id=?
-                ORDER BY rank LIMIT ?
-            """, (expression, assessment_id, record["latest_extraction_id"], limit)).fetchall()
-        return [{**json.loads(row[0]), "search_rank": row[1]} for row in rows]
+
+        def run(joiner, count):
+            expression = joiner.join('"' + term.replace('"', '""') + '"' for term in terms)
+            with self.store.connect() as db:
+                return db.execute("""
+                    SELECT e.data, bm25(evidence_search) AS rank FROM evidence_search
+                    JOIN evidence e ON e.id=evidence_search.evidence_id
+                    WHERE evidence_search MATCH ? AND e.assessment_id=? AND e.run_id=?
+                    ORDER BY rank LIMIT ?
+                """, (expression, assessment_id, record["latest_extraction_id"], count)).fetchall()
+        rows = run(" AND ", limit)
+        if rows or not partial or len(terms) < 2:
+            return [{**json.loads(row[0]), "search_rank": row[1], "matched_terms": terms} for row in rows]
+        wanted = [t.lower() for t in terms]
+        hits = []
+        for row in run(" OR ", limit * 10):
+            element = json.loads(row[0])
+            words = set(re.findall(r"\w+", element["text"].lower()))
+            matched = [t for t, w in zip(terms, wanted) if set(re.findall(r"\w+", w)) <= words]
+            hits.append({**element, "search_rank": row[1], "matched_terms": matched})
+        hits.sort(key=lambda h: (-len(h["matched_terms"]), h["search_rank"]))
+        return hits[:limit]
 
     def context(self, assessment_id, evidence_id):
         element = self.evidence(assessment_id, evidence_id)

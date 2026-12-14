@@ -178,3 +178,6 @@
 .inv-calls code { display: block; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
 .inv-calls .inv-output { color: var(--ink-3); }
 .inv-call-rejected b { color: var(--bad-ink); }
+.inv-call-not_run b { color: var(--warn-ink); }
+
+.inv-covered { display: block; margin-top: 4px; }

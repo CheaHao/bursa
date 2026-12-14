@@ -82,6 +82,8 @@ def investigation_pdf():
         pdf.drawString(50, 735, f"Directors' report, part {page - 1}")
         pdf.setFont("Helvetica", 11)
         pdf.drawString(50, 700, "The directors present their report on the operations of the Group.")
+        if page == 2:
+            pdf.drawString(50, 680, "The Group owns and operates shopping malls and holds 30% of an associate that manages malls.")
         pdf.showPage()
     pdf.setFont("Helvetica-Bold", 16)
     pdf.drawString(50, 735, "Disclosure of Financial Data for Shariah Screening")

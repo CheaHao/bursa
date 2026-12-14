@@ -112,7 +112,7 @@ input[type=file]::file-selector-button { border: 0; padding: 6px 10px; border-ra
 /* status chips */
 .status { display: inline-block; font-size: 13px; font-weight: 600; border-radius: 999px; background: #edf0ea; color: var(--ink-2); padding: 3px 10px; white-space: nowrap; }
 .status::first-letter { text-transform: uppercase; }
-.status.ready_for_review, .status.needs_configuration, .status.paused, .status.needs_evidence, .status.paused_turn_limit, .status.paused_no_action { background: #fff0c4; color: #6e5410; }
+.status.ready_for_review, .status.needs_configuration, .status.paused, .status.needs_evidence, .status.paused_turn_limit, .status.paused_no_action, .status.paused_refused { background: #fff0c4; color: #6e5410; }
 .status.completed, .status.successful { background: #dfeedd; color: #2a5a2e; }
 .status.failed, .status.blocked { background: var(--bad-bg); color: var(--bad-ink); }
 .status.running, .status.interrupted { background: var(--info-bg); color: var(--info-ink); }

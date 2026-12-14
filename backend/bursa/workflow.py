@@ -145,6 +145,7 @@ def build_graph(store: Store, checkpointer: SqliteSaver, settings=None, investig
                 "needs_evidence": "The investigator is waiting for evidence the report does not contain. Check its questions and clarification drafts; send it back with a note, or accept to stop here.",
                 "paused_turn_limit": "The investigator reached its turn limit. Review what it found so far, or send it back with a note to continue.",
                 "paused_no_action": "The investigator stopped without choosing an action. Send it back with a note, or accept to stop here.",
+                "paused_refused": "The investigator stopped because every call it made for several turns was refused. Review what it found so far, or send it back with a note.",
             }.get(status, "Investigation did not produce a session.")
         payload = interrupt(request)
         decision = ReviewDecision.model_validate(payload)
