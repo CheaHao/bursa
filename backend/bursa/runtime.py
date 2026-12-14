@@ -62,9 +62,44 @@ class Runtime:
                 raise Conflict("Review is not pending for this round. Refresh the assessment.")
             if any(r["review_round"] == decision.review_round for r in prior):
                 raise Conflict("This review round already has a submitted decision.")
+            if decision.decision == "accept" and record["mode"] == "evidence" and decision.ledger_revision is not None:
+                from bursa import review
+                current = review.revision(self.store, assessment_id)
+                if current != decision.ledger_revision:
+                    raise Conflict(f"The review ledger changed since you checked it (revision {current}, you saw {decision.ledger_revision}). Refresh and check the result again.")
             self.store.reserve_review(assessment_id, payload)
             self._submit(assessment_id)
             return self.store.get(assessment_id)
+
+    def decide(self, assessment_id: str, payload) -> int:
+        """Record reviewer decisions on the review ledger (M5). Only while the assessment waits for review
+        or after it has completed, never while the workflow is running."""
+        from bursa import review
+        with self.lock:
+            record = self.store.get(assessment_id)
+            if record["mode"] != "evidence":
+                raise Conflict("The review ledger is only for evidence-mode assessments.")
+            if self.active_id is not None or record["status"] not in {"ready_for_review", "completed"}:
+                raise Conflict("Decisions can be recorded while the assessment waits for your review, or after it has completed.")
+            try:
+                return review.decide(self.store, assessment_id, [d.model_dump() for d in payload.decisions], payload.based_on_revision, record["review_round"])
+            except review.StaleLedger as error:
+                raise Conflict(str(error)) from None
+
+    def recalculate(self, assessment_id: str, based_on_revision: int) -> dict:
+        """Freeze a new calculation version from the current ledger, after the assessment completed.
+        Earlier versions are kept unchanged. No model is called."""
+        from bursa import review
+        with self.lock:
+            record = self.store.get(assessment_id)
+            if record["mode"] != "evidence" or record["status"] != "completed" or self.active_id is not None:
+                raise Conflict("Recalculate after the assessment has completed. While it waits for review, accept the review instead.")
+            current = review.revision(self.store, assessment_id)
+            if current != based_on_revision:
+                raise Conflict(f"The review ledger changed since you loaded it (revision {current}, you had {based_on_revision}). Refresh and try again.")
+            calc = review.freeze(self.store, assessment_id, "recalculate", f"ledger:{current}")
+            self.store.update(assessment_id, result=review.result_summary(calc))
+            return calc
 
     def _submit(self, assessment_id):
         self.active_id = assessment_id

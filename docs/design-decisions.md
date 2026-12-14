@@ -1,6 +1,6 @@
 # Business-income screening: design decisions
 
-Recorded: 11 December 2026. This document consolidates the target design. M1/M2 implement the persistent app, extraction and source viewing; M3 implements search, mapping and coverage, with live-model validation pending configuration. Income investigation and financial calculation remain later milestones. See [progress](progress.md) for verification status and the [observability/evidence contract](observability-and-evidence.md) for per-node inputs, processing steps and outputs. [Section 10](#10-decisions-from-the-first-real-report-run) records the decisions made after the first real-report run on 12 December 2026.
+Recorded: 11 December 2026. This document consolidates the target design. M1/M2 implement the persistent app, extraction and source viewing; M3 implements search, mapping and coverage; M4 the income investigator; M5 the reviewer's ledger and the reviewed, frozen calculation ([section 12](#12-reviewer-workspace-and-reviewed-calculation-m5)); M6 the dossier, the run timeline and the browser flow ([section 13](#13-dossier-run-timeline-and-browser-flow-m6)). Live evaluation on more reports awaits approval. See [progress](progress.md) for verification status and the [observability/evidence contract](observability-and-evidence.md) for per-node inputs, processing steps and outputs. [Section 10](#10-decisions-from-the-first-real-report-run) records the decisions made after the first real-report run on 12 December 2026.
 
 The [implementation plan](implementation-plan.md) records the selected implementation and [progress](progress.md) tracks execution. Current selections are LangGraph, Haiku 5.5, SQLite FTS5 and English digital PDFs first; model quality and extraction accuracy remain to be evaluated.
 
@@ -1030,3 +1030,162 @@ The cost per turn rose against round 5 (the reading log adds input), but the rou
 - 92 backend tests, including 1 new one: an under-declaration keeps settled and pending classifications apart, in all three wordings above. The exact comparison in the existing under-declaration test now includes the new fields.
 - TypeScript check and production build pass. Browser suites not run: their servers would use ports 8000 and 5173, which the user's servers occupy.
 - The summary Haiku wrote in round 13 ("7,440 less … unexplained") stays as written; it is that run's record.
+
+## 12. Reviewer workspace and reviewed calculation (M5)
+
+Decided and built on 14 December 2026. Code: `backend/bursa/review.py`; screen: **Review & result** (`frontend/src/LedgerView.tsx`); tests: `tests/test_review.py`.
+
+### 12.1 The ledger: decisions, never edits
+
+- The investigator's proposals are never changed. Each reviewer decision is a new row in `review_ledger`, and nothing is updated or deleted. An item's current state is its latest decision; **Undo** (`reopen`) returns it to undecided. Every earlier version and its reason stay in the history.
+- A decision names a subject and an action:
+
+  | Subject | Actions | What it settles |
+  | --- | --- | --- |
+  | `fact:F#` | accept, correct, reject | The figure: amount, scale, currency, period, scope and which part of group total income it is (revenue, other income, share of profit, or none) |
+  | `treatment:F#` | accept, correct, reject | How the figure is treated: one or more parts, each a policy and a share |
+  | `component:<part>` | confirm_absent | The report shows no such part of group total income |
+  | `policy:<id>` | applies, does_not_apply | A `requires_review` policy (11.3) does or does not apply to this report |
+  | `question:Q#`, `contradiction:X#` | close | The reviewer's answer |
+  | `check:<coverage, declared_more, total_differs>` | acknowledge | Why a warning does not change the result |
+
+- A reason is required for every action except accept and Undo. A correction keeps the proposed values alongside the reviewed ones.
+- Decisions are checked before anything is recorded: the figure must be live, numbers must be numbers, and policies must be classifying policies. A batch of decisions is recorded completely or not at all.
+- **Two people, or two tabs, cannot overwrite each other.** Each decision batch states the ledger revision it was based on (the latest row id). If the ledger has moved on, the batch is refused (HTTP 409) and the screen reloads. Accepting the review checks the revision in the same way.
+- Decisions belong to the extraction they were made on. Sending the review back to the investigator keeps them. A decision on a figure the investigator later withdraws no longer counts. A treatment decision is marked *outdated* when the classification it was made on has been replaced.
+
+### 12.2 Splitting a figure (allocations)
+
+- A treatment is a list of parts `{policy_id, share}`. Each share is above 0 and at most 1, and the shares must add up to exactly 1 in Decimal. For example, rent is 0.4 cinema-tenant rent and 0.6 permissible.
+- Each part's assessed amount is amount × scale × share × policy factor; the cinema-tenant factor, for example, is 0.65.
+- The reviewer picks from the versioned policy list. There is no "approve" policy, and any other identifier is refused.
+
+### 12.3 Group total income: parts, not a guess
+
+- The denominator is the sum of the reviewed figures mapped to revenue, other income and share of profit. Each of the three parts must be mapped or confirmed absent with a reason.
+- Revenue is never put in for a missing part. The company's own stated total income is not used as the denominator; it is only checked against the reviewed parts (`total_differs`).
+- **Totals and their parts** come from the investigator's reconciliations. A breakdown is used only if the reviewed amounts still add up, with the same currency, period and scope. Then:
+  - A figure with its own treatment, whose parts also have treatments, is blocked as **overlap**: the same income would be assessed twice. The reviewer treats either the total or its parts.
+  - A total and one of its parts both mapped into group total income is blocked as **double counting**. So are two figures with the same evidence and the same amount.
+  - Accepted audited income that is not in group total income, and not inside a figure that is, is blocked as **left out**.
+- Figures must share one currency and one period, and must be group figures. Otherwise the result is blocked.
+
+### 12.4 Blocking and undecided items
+
+The calculation sorts everything still open into two lists.
+- **Blocking** items mean no result at all (*insufficient evidence*):
+  - an undecided figure;
+  - a part of group total income neither mapped nor confirmed absent;
+  - overlap, double counting, left-out income, mixed currency, period or scope;
+  - group total income of zero or less;
+  - an open contradiction;
+  - coverage gaps not acknowledged;
+  - a company total that differs, not acknowledged;
+  - a financial year ending before the benchmark applies (2025-12-31).
+- **Undecided** items affect only the numerator:
+  - an untreated figure;
+  - a policy awaiting confirmation;
+  - an open question;
+  - the company declaring more non-compliant income than found.
+
+  They prevent a **pass**. A **fail** still stands, because undecided items can only add non-compliant income while group total income is settled. The result then says the ratio is over 5% "whatever they turn out to be", and gives the settled ratio and the ratio if every undecided item were non-compliant.
+- What follows from an undecided figure is not listed separately; it is shown as "waiting for" that figure. This covers an empty part of group total income, a zero total, and a disclosure that cannot be compared yet. The reviewer sees one task per figure, not four.
+- **Coverage gaps need an acknowledgement:** a run not completed, elements not reviewed, or pages not fully read. The reviewer says why those pages cannot hold income.
+- **The company's disclosure stays a one-way cross-check (11.10):**
+  - If it declares less non-compliant income than the reviewed figures show, that is a warning: the result is not changed.
+  - If it declares more than the reviewed figures show, including undecided items, the reviewer must acknowledge it before a pass. Disclosure figures cannot be put into the calculation; they can only be accepted or rejected as lines.
+
+### 12.5 The calculation
+
+- `snapshot()` reads everything the calculation needs into one plain record: figures, treatments, policies with their versions, confirmations, breakdowns, questions, checks, coverage and the ledger revision. `calculate(snapshot)` is a pure function: Decimal arithmetic, no database and no model.
+- **The 5% test is strict, and made before rounding:** `numerator × 100 < 5 × denominator`. The displayed ratio is rounded half-up to 4 decimals afterwards. So 2,624.99 / 52,500 passes even though it shows as 5.0000%, and exactly 5% fails.
+- The result gives:
+  - the outcome;
+  - the exact and displayed ratio;
+  - every numerator item (figure, policy, share, factor, assessed amount);
+  - the three parts of group total income;
+  - the blocking and undecided lists, and warnings;
+  - the disclosure comparison and the company total check;
+  - fixed-wording sentences explaining the outcome;
+  - the scope note: a pass concerns only the business-income screen.
+
+### 12.6 Freezing, versions and replay
+
+- Accepting the review (node 5) resumes the workflow, and node 6 freezes the calculation. After completion, a reviewer who changes decisions can freeze a new version with **Freeze a new version** (`POST /calculate`).
+- Each version stores the canonical JSON of its snapshot and its result, each with a SHA-256, the ledger revision and `reviewed-calc-v1`.
+- Versions are numbered and never changed; the assessment's result is the latest version. Freezing is repeat-safe: one version per workflow round or ledger revision.
+- **Replay** recalculates a stored version from its own snapshot and compares hashes: no database reads, no model calls. A tampered snapshot or a changed calculation shows as `matches: false`, with the fields that differ.
+
+### 12.7 The Heineken reference run (checked on a copy, not the user's data)
+
+On a copy of round 13's records:
+- **Before any decision:** insufficient evidence, one task per figure.
+- **Figures accepted, other income's alcohol treatment left undecided:** share of profit confirmed absent, the question closed and the coverage gaps acknowledged. The result **fails the business-income screen**: 99.7708% on settled items alone. It warns that the company declares RM1,010k less non-compliant income than found (the bank interest).
+- **Other income's treatment accepted as well:** fails at 100%, with the gap at RM7,440k.
+- **Freezing and replay:** accepting froze version 1, and its replay matched.
+
+The user's own Heineken assessment is untouched: still *ready for review* at round 13.
+
+### 12.8 Not done in M5
+
+- The JSON and printable dossier is left to M6.
+- A company-stated screening-income total is never used as the denominator, even when supported. Doing so would need a rule for when the company's figure may stand in for the audited parts, and the SC reference does not give one.
+- Browser suites were not re-run: their ports are taken by the user's servers. The flow was checked by hand in a browser on a copy of the data.
+
+## 13. Dossier, run timeline and browser flow (M6)
+
+Decided and built on 14 December 2026. Code: `backend/bursa/dossier.py`; screens: **Timeline & cost** (`frontend/src/TimelineView.tsx`), dossier links in **Review & result** and on the Overview; tests: `tests/test_dossier.py`, `frontend/e2e/review.spec.ts`.
+
+### 13.1 The dossier reports one frozen version
+
+- A dossier is built for one frozen calculation version (the latest by default, `?version=` for another). Before anything is frozen there is no dossier: a draft could be mistaken for a result. A version that is not the latest says so at the top.
+- It is read from stored records only: the version's own snapshot and result, the evidence they cite, coverage, the investigation sessions, the ledger up to the version's revision, the review rounds and the traces. Nothing is recalculated except the replay check, and no model is called.
+- Contents:
+  - the outcome, formula, benchmark, exact and displayed ratio, and the fixed explanation sentences;
+  - every numerator item (figure, page, amount, policy, share, factor, assessed amount);
+  - the three parts of group total income;
+  - every figure with proposed and reviewed values, the decisions and reasons, and the treatments;
+  - the policy set, with each policy used and its applicability decision;
+  - unresolved items and warnings, questions with answers, and the checks against the company's own figures;
+  - coverage and extraction counts, with the pages not fully read;
+  - investigation rounds and the second check's verdicts;
+  - the ledger, review rounds and all calculation versions;
+  - the text and page of every evidence item cited (tables compacted, up to 1,500 characters);
+  - the run record (model calls, tokens, estimated cost, model and prompt versions per run);
+  - hashes and the replay result.
+- **Wording is fixed templates.** No model writes any part of the dossier; a model-written narrative remains deferred.
+
+### 13.2 Reproducible from the file alone
+
+- The JSON carries the stored snapshot and result. `python -m bursa.dossier verify <file>` recalculates the snapshot with this code's calculation and compares the SHA-256 hashes with the frozen ones. It needs no database and no model, and exits 0 only if the calculation reproduces and the dossier is unchanged.
+- `content_sha256` hashes everything except the generation time, so two exports of the same version have the same hash. An edited headline shows as *changed after export*, and an edited input as *snapshot differs*.
+- Each export is traced as `export_dossier` (category `report`) with the version, format and hashes.
+
+### 13.3 Printable page
+
+- `dossier.html` is one self-contained page with no external files, set for A4. The browser's print dialog saves it as PDF; a PDF library was not added. All text is HTML-escaped.
+- Each evidence reference links to its quoted text further down the page.
+
+### 13.4 Timeline & cost
+
+- `GET /timeline` summarises the traces. Each workflow run gets its stages, statuses and timings, its model calls with tokens and estimated cost, its model and prompt versions, its tool calls and refusals, and its errors.
+- Totals are also given by model step (coverage, investigator, second check). The latest round's refused calls are listed with their reasons, with the second check's verdict counts. Records outside the runs are counted apart: uploads, searches, decisions, recalculations and exports.
+- **An error is counted once, where it started:** a failed record with no failed child. A failed model call otherwise also showed as a failed agent node and a failed stage. On the Heineken data this gives 4 errors, not 12: two "grammar too large" (11.7) and two "model not found" (the full stop in `.env`).
+- Cost is estimated from the token usage recorded with each model call, at list prices. Cached tokens are not priced separately, and the screen says so. The Heineken report's records come to about US$1.03 over 478 calls, across all 13 rounds.
+- No new logging. General logs keep only diagnostics (an assessment ID and a traceback); full inputs and outputs stay in the hashed trace artifacts.
+
+### 13.5 A browser test of the whole flow without a model
+
+- `tests/e2e_seed.py` runs the scripted 8-page report through the real graph up to the review, with the same scripted coverage reviewer, investigator and second check as the backend tests. It runs before the test's backend starts, in its own `data/e2e-review` folder, and refuses any other folder.
+- The browser test (`npm run test:review`):
+  - records most decisions through the API and makes two by clicking;
+  - accepts the review in the browser and checks the frozen result;
+  - replays version 1 and checks the two runs on the timeline;
+  - opens the printable dossier;
+  - downloads the JSON and verifies it with `python -m bursa.dossier verify`.
+- **Browser tests can now run beside the user's app.** The ports come from `BURSA_E2E_API_PORT` and `BURSA_E2E_UI_PORT`, and Vite reads `BURSA_UI_PORT` and `BURSA_API_PORT`; the defaults are unchanged (8000, 5173). Until now the suites could not run while the app was open, which is why M4 and M5 recorded them as not run.
+
+### 13.6 Left for the user's decision
+
+- **Acceptance needs a real report through all six stages, accepted by a person.** On the user's data, Heineken waits for review at round 13. It was completed and exported only on a copy.
+- **Live evaluation on more reports costs money,** so it is not run without approval. That covers more representative public reports and adjudicating coverage, deferred from M3.

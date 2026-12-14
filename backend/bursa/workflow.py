@@ -28,7 +28,7 @@ class AssessmentState(TypedDict, total=False):
 
 def build_graph(store: Store, checkpointer: SqliteSaver, settings=None, investigator_factory=None, verifier_factory=None):
     settings = settings or Settings()
-    from bursa import investigation, verification
+    from bursa import investigation, review as reviewed, verification
 
     def make_investigator(assessment_id):
         factory = investigator_factory or investigation.HaikuInvestigator
@@ -140,8 +140,11 @@ def build_graph(store: Store, checkpointer: SqliteSaver, settings=None, investig
                                         "second_check": next(({"status": r["status"], **{k: r["data"].get(k) for k in ("flagged", "checked", "error", "reason")}}
                                                               for r in investigation.records(store, state["assessment_id"], kind="verification_run")
                                                               if r["data"].get("session_id") == session_row.get("id")), None)}
+            preview = reviewed.calculate(reviewed.snapshot(store, state["assessment_id"]))
+            request["ledger"] = {"revision": preview["ledger_revision"], "screening_result": preview["screening_result"], "ratio_percent": preview["ratio_percent"],
+                                 "settled_ratio_percent": preview["settled_ratio_percent"], "blocking": len(preview["blocking"]), "undecided": len(preview["undecided"])}
             request["message"] = {
-                "ready_for_review": "The investigator has proposals ready. Check them in the Investigation view. Accepting records your decision; the reviewed calculation is built in M5, so no screening pass is produced yet.",
+                "ready_for_review": "The investigator has proposals ready. Decide on each figure and treatment in Review & result, then accept to freeze the reviewed calculation, or send it back with a note.",
                 "needs_evidence": "The investigator is waiting for evidence the report does not contain. Check its questions and clarification drafts; send it back with a note, or accept to stop here.",
                 "paused_turn_limit": "The investigator reached its turn limit. Review what it found so far, or send it back with a note to continue.",
                 "paused_no_action": "The investigator stopped without choosing an action. Send it back with a note, or accept to stop here.",
@@ -161,11 +164,16 @@ def build_graph(store: Store, checkpointer: SqliteSaver, settings=None, investig
         }
 
     def report(state):
+        if real(state):
+            # Node 6 (M5): freeze the reviewed calculation. Repeat-safe: a restarted node returns the same version.
+            step(state, "calculate_and_report", "Freezing the reviewed inputs and calculating the business-income ratio (Decimal, no model).")
+            calc = reviewed.freeze(store, state["assessment_id"], "workflow", f"workflow:{state['review_round']}")
+            return {"result": reviewed.result_summary(calc)}
         result = {
-            "mode": "evidence" if real(state) else "mock",
+            "mode": "mock",
             "screening_result": "insufficient_evidence",
             "ratio": None,
-            "message": "Investigation proposals and the provisional calculation have not been reviewed item by item; reviewed ledgers and the frozen calculation are built in M5. No business-income ratio is asserted." if real(state) else "Workflow demonstration complete. Extraction, model investigation and financial screening are not implemented in M1.",
+            "message": "Workflow demonstration complete. Extraction, model investigation and financial screening are not implemented in M1.",
         }
         step(state, "calculate_and_report", "Mock complete; no ratio or compliance decision calculated.")
         return {"result": result}

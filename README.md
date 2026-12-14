@@ -1,6 +1,6 @@
 # Bursa business-income screening POC
 
-Local agentic proof of concept for business-income screening, with evidence traceability, documented reasoning and observability. M1 provides the persistent workflow; M2 implements extraction and source highlighting; M3 implements search, document mapping and bounded whole-report coverage. Live Haiku validation requires a configured API key. Income investigation and financial calculation remain M4/M5. No deployment is included.
+Local agentic proof of concept for business-income screening of Malaysian annual reports, with evidence traceability, documented reasoning and observability. It extracts a digital PDF with exact source positions, has Claude Haiku 5.5 review every part of the report and then investigate income, and lets a person decide on each proposed figure and treatment. The business-income ratio is then calculated from those decisions alone, with Decimal arithmetic, frozen as a numbered version, and exported as a dossier that can be re-checked without the app or a model. No deployment is included. A pass concerns the business-income screen only; it is not an overall Shariah classification.
 
 Selected stack: LangGraph, Claude Haiku 5.5 through the Anthropic SDK, SQLite FTS5, FastAPI, React/PDF.js and Docling. Node 4 contains an Agent/Tools investigation loop. English digital PDFs are the first implementation target.
 
@@ -33,19 +33,25 @@ The application defaults to **evidence mode**. Edit `.env` locally to configure 
 
 Docling uses the downloaded local layout/table models in `.cache/docling`. OCR is deferred. If Docling cannot process the document, native-text fallback is retained with explicit warnings and partial page coverage. To test native extraction without model downloads, set `BURSA_EXTRACTION_BACKEND=native` in `.env` and restart. This explicitly selects a different extraction configuration, not a hidden model fallback.
 
-## M2/M3 demonstration
+## Screening a report, end to end
 
-1. Upload an English digital PDF and select **Extract and review report**.
-2. Inspect **Page extraction coverage**, the preserved extraction JSON and source evidence. Search for a figure or note, then select a match to highlight its source value and contextual labels in the PDF.js viewer. Rotation, zoom and CropBox offsets are handled separately from stored original coordinates.
-3. Use **Select source region** for a reviewer-supplied annotation. Enter text and rationale; it is labelled as manual and does not complete automatic coverage.
-4. Open **Processing trace**, select any step (nested steps are indented under their parent) and inspect **Input / Process / Output**, timing, status, model usage and referenced artifacts. Failed, blocked and interrupted attempts remain visible.
-5. Without an API key, the assessment stops at **needs configuration** after extraction. Search, source viewing and trace inspection still work. Set the key in `.env`, restart the backend and select **Resume workflow** to continue coverage from the checkpoint.
-6. With Haiku configured, inspect batch results, the per-element review ledger and evidence-anchored navigation map. Completed batches are cached for identical inputs; missing model IDs or extraction gaps prevent a complete first pass.
-7. **Re-extract document** preserves old observations, invalidates current coverage/result references and moves the graph back to coverage. Resume explicitly. Previous review approval is not reused.
+1. **Upload** an English digital PDF with the company name and financial year end, then select **Extract and review report**. The original file and its SHA-256 are kept unchanged.
+2. **Extraction** reads every page twice: pdfplumber for the text layer and exact positions, then Docling for layout and tables. Pages that cannot be read fully are flagged in **Pages**. **Search** finds a figure or note; selecting a match highlights it in the PDF.
+3. **Model review** (coverage): Haiku reviews every extracted text unit in bounded batches and labels it relevant, context, uncertain or unrelated, building a map of sections and notes. Without an API key, the assessment stops here at **needs configuration**. Set the key in `.env`, restart the backend and select **Resume workflow**.
+4. **Investigation**: Haiku follows the income lines through the statements and notes with validated tools. It proposes figures, which parts of group total income they belong to, and classifications under the versioned SC policies, citing evidence for each. A second check reviews the classifications. Nothing invented passes: every amount must appear in its cited evidence. Gaps become questions, not guesses.
+5. **Review & result**: decide on each figure and treatment (accept, correct or reject, with a reason). Split a figure across policies if needed, confirm or rule out policies whose applicability is unresolved, answer open questions and acknowledge warnings. The preview shows what the result would be and what is still needed. Then select **Accept and freeze the result** on the Overview, or **Request another investigation** with a note.
+6. **Result**: accepting freezes version 1 of the calculation. It is a pass, a fail, or *insufficient evidence* with the reasons listed. Changing a decision later freezes a new version; earlier versions never change. **Replay** recalculates any version from its stored inputs, without a model.
+7. **Dossier**: **Open printable dossier** gives a page to print or save as PDF. **Download dossier (JSON)** gives the same content as a file. It lists the result and formula, every numerator item and part of group total income with the evidence it cites, the policy set, coverage, unresolved issues, the reviewer's decisions and the run record. Re-check a downloaded file without the database or a model:
 
-The first-pass document map/classification is not a business-income decision. Node 4's income investigator is still a placeholder and no ratio can be asserted until later milestones. No fallback model is silently substituted when Haiku is unavailable.
+   ```powershell
+   $env:PYTHONPATH = "backend"; .venv\Scripts\python.exe -m bursa.dossier verify path\to\dossier.json
+   ```
 
-See [observability and evidence contract](docs/observability-and-evidence.md) for trace fields, source lineage, API endpoints and recovery behavior.
+8. **Timeline & cost** shows every workflow run: its stages and timings, model calls with tokens and estimated cost, model and prompt versions, refused tool calls, the second check's verdicts and errors. **Trace** shows each step's full input, process and output.
+
+Re-running is cheap where nothing changed: an unchanged extraction and completed coverage batches are reused, and a restarted investigation re-runs saved tool calls without asking the model again. **Re-extract document** keeps old records, invalidates the current coverage and result, and moves the graph back to coverage.
+
+See the [observability and evidence contract](docs/observability-and-evidence.md) for trace fields, source lineage, API endpoints and recovery behavior.
 
 ## M1 demonstration
 
@@ -55,7 +61,7 @@ For the original mock workflow, set `BURSA_WORKFLOW_MODE=mock` before starting t
 2. Select **Run mock workflow**. The six-stage LangGraph executes placeholders and pauses at human review. Node 4 runs its internal Agent/Tools loop without contacting Haiku.
 3. At the review checkpoint, stop and restart the backend. Refresh the browser and select the saved assessment. The original thread and pending review survive.
 4. Select **Request another investigation** to exercise another mock investigation/review round, or **Accept mock review** to finish.
-5. Inspect the workflow timeline and original PDF link. Completion explicitly returns insufficient evidence with no ratio; this is not a financial assessment.
+5. Inspect the workflow timeline and original PDF link. Completion explicitly returns insufficient evidence with no ratio; this is not a financial assessment. Mock results have no dossier.
 
 PDF uploads are limited to 50 MB and checked for a PDF header, then parsed in evidence mode. In mock mode the contents remain unread and no extracted facts are invented.
 
@@ -68,18 +74,48 @@ uv run --cache-dir .cache/uv --frozen pytest -q --basetemp=.cache/pytest-local
 npm.cmd run build --prefix frontend
 ```
 
-Backend tests cover M1 restart/review behavior and M2/M3 geometry, crop/rotation, evidence isolation, artifact integrity, model request contracts, missing/invented coverage IDs, batch recovery, hard-stop traces and a 200-page synthetic report. They use explicit model substitutes or a fake HTTP transport; they do not spend API credits. The pytest base directory is disposable test data, not application data.
+The backend tests use scripted model substitutes or a fake HTTP transport and spend no API credits. They cover:
+- restart and review behavior;
+- extraction geometry and evidence isolation;
+- coverage on a 200-page synthetic report;
+- a scripted investigation that follows a distant note;
+- the review ledger and the 5% threshold cases;
+- frozen calculations, replay, and the dossier and its offline check.
 
-For the real-browser smoke test, install Playwright's Chromium once and run from `frontend`:
+The pytest base directory is disposable test data, not application data.
+
+Browser tests: install Playwright's Chromium once, then run from `frontend`:
 
 ```powershell
 Set-Location frontend
 npx.cmd playwright install chromium
-npm.cmd run test:e2e
-npm.cmd run test:evidence
+npm.cmd run test:e2e        # M1 mock workflow
+npm.cmd run test:evidence   # extraction, search, highlights, manual region, node IO
+npm.cmd run test:review     # review, accept, freeze, replay, timeline, dossier and its offline check
 ```
 
-Run the two browser suites sequentially. They start their own servers and use separate `data/e2e/` and `data/e2e-evidence/` records. Stop existing servers on ports 8000 and 5173 first. The evidence suite generates a synthetic cropped/rotated PDF, selects a figure, checks highlights, saves a manual region and inspects node IO; it explicitly disables the API key. No live model calls or financial assertions are made.
+Run the suites one at a time. Each starts its own servers with its own `data/e2e*` folder and disables the API key. The review suite first runs `tests/e2e_seed.py`, which takes the scripted 8-page report through the real graph to the review, without a model. The suites use ports 8000 and 5173 by default. To run them while the app is open, move them, for example `$env:BURSA_E2E_API_PORT = "8299"; $env:BURSA_E2E_UI_PORT = "5299"`.
+
+## Known limitations
+
+- **Reports:** English digital PDFs only. There is no OCR: scanned pages and pages whose fonts cannot be decoded are flagged as not fully read. The reviewer must acknowledge them before a result.
+- **Scope:** the business-income screen only, for financial years ending on or after 31 December 2025 (the single 5% benchmark). Earlier years are refused, because the historical method is not implemented. Financial-ratio screening and qualitative assessment are out of scope.
+- **Policies:** paraphrased from SC publications (`sc-business-income-2026-12-11`), not SAC rulings. Some applicability questions cannot be settled by the system and are left to the reviewer: the cinema and food-and-beverage tenant treatments, and share dealing.
+- **Group total income:** always built from reviewed audited parts. A company-stated screening total is only a cross-check.
+- **Model quality:** measured on one real report end to end (Heineken Malaysia FY2025, 13 investigation rounds) and on the coverage of one more (Bank Islam, first 137 pages). The second check uses the same model family as the investigator. Coverage has not been adjudicated across representative reports.
+- **Cost figures:** estimates from recorded token usage at list prices; check actual billing in the Anthropic Console.
+- **Deployment:** a local, single-user application with one background worker and SQLite. There are no accounts, no access control and no deployment. Local hashes detect changed files, but this is not tamper-proof storage.
+- **Extraction issues:** design decisions §10.7 lists the known ones, such as near-duplicate lines and continuation headings.
+
+## Measured results so far
+
+- **Heineken Malaysia Berhad, FY2025 (152 pages):**
+  - **Extraction:** 26,166 elements; 6 pages (134–139) had undecodable fonts.
+  - **Coverage:** 47 Haiku batches, about US$0.20. 3,041 of 12,221 text units were reviewed; the rest were set aside as duplicates or page furniture, with no income lines among them.
+  - **Investigation:** 13 rounds while the investigator was being developed, together about US$0.83. The reference round 13 used 11 turns and 34 tool calls. It found revenue, other income and finance income in the audited statements, matching the company's stated total income of RM2,805,888k. It also found that the company's own Shariah disclosure leaves RM1,010k of bank-deposit interest off its non-compliant list.
+  - **Cost:** about US$1.03 in total across 478 model calls.
+  - **Result:** on a copy, reviewed and frozen, it **fails the business-income screen** (99.77% on settled items, 100% with other income accepted as alcohol-related), and the replay is identical.
+- **Bank Islam (first 137 pages):** coverage found 17 of 19 income items on a draft answer list. Both misses were caused by a page-furniture rule, which has since been fixed (`scope-v2`).
 
 ## Project documentation
 

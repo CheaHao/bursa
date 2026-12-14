@@ -11,6 +11,37 @@ class ReviewDecision(BaseModel):
     review_round: int = Field(ge=1)
     decision: Literal["accept", "investigate"]
     note: str = Field(default="", max_length=4000)
+    # The review ledger revision the reviewer saw when accepting (M5). If the ledger has changed
+    # since, the decision is refused so the frozen calculation is the one the reviewer checked.
+    ledger_revision: int | None = Field(default=None, ge=0)
+
+
+class Allocation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    policy_id: str = Field(min_length=1, max_length=80)
+    share: str = Field(min_length=1, max_length=20, description="Decimal between 0 and 1, e.g. 0.4")
+
+
+class LedgerDecision(BaseModel):
+    """One reviewer decision on one item of the review ledger (design decisions 12)."""
+    model_config = ConfigDict(extra="forbid")
+    subject: str = Field(min_length=3, max_length=120, pattern=r"^[a-z_]+:[A-Za-z0-9_.-]+$")
+    action: Literal["accept", "correct", "reject", "reopen", "confirm_absent", "applies", "does_not_apply", "close", "acknowledge"]
+    rationale: str = Field(default="", max_length=2000)
+    values: dict[str, str | None] | None = None
+    allocations: list[Allocation] | None = Field(default=None, max_length=10)
+    evidence_ids: list[str] = Field(default_factory=list, max_length=10)
+
+
+class LedgerDecisions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    based_on_revision: int = Field(ge=0)
+    decisions: list[LedgerDecision] = Field(min_length=1, max_length=50)
+
+
+class CalculateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    based_on_revision: int = Field(ge=0)
 
 
 class ReportMetadata(BaseModel):

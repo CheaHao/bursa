@@ -7,10 +7,10 @@ from typing import Annotated
 import json
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import ValidationError
 
-from bursa.models import ReportMetadata, ReviewDecision, ManualEvidence
+from bursa.models import CalculateRequest, LedgerDecisions, ReportMetadata, ReviewDecision, ManualEvidence
 from bursa.runtime import Conflict, Runtime
 from bursa.settings import Settings
 from bursa.store import Store
@@ -212,6 +212,87 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         get_record(assessment_id)
         from bursa.investigation import summary
         return summary(app.state.store, assessment_id)
+
+    @app.get("/assessments/{assessment_id}/ledger")
+    def ledger(assessment_id: str):
+        get_record(assessment_id)
+        from bursa.review import ledger_view
+        return ledger_view(app.state.store, assessment_id)
+
+    @app.post("/assessments/{assessment_id}/ledger")
+    def ledger_decisions(assessment_id: str, payload: LedgerDecisions):
+        get_record(assessment_id)
+        from bursa.review import LedgerRejected, ledger_view
+        try:
+            app.state.runtime.decide(assessment_id, payload)
+        except Conflict as error:
+            raise HTTPException(409, str(error)) from None
+        except LedgerRejected as error:
+            raise HTTPException(422, str(error)) from None
+        return ledger_view(app.state.store, assessment_id)
+
+    @app.post("/assessments/{assessment_id}/calculate")
+    def calculate(assessment_id: str, payload: CalculateRequest):
+        get_record(assessment_id)
+        try:
+            return app.state.runtime.recalculate(assessment_id, payload.based_on_revision)
+        except Conflict as error:
+            raise HTTPException(409, str(error)) from None
+
+    @app.get("/assessments/{assessment_id}/calculations")
+    def calculation_list(assessment_id: str):
+        get_record(assessment_id)
+        from bursa.review import calculations
+        return calculations(app.state.store, assessment_id)
+
+    @app.get("/assessments/{assessment_id}/calculations/{version}")
+    def calculation_detail(assessment_id: str, version: int):
+        get_record(assessment_id)
+        from bursa.review import calculation
+        try:
+            return calculation(app.state.store, assessment_id, version)
+        except KeyError:
+            raise HTTPException(404, "Calculation version not found") from None
+
+    @app.post("/assessments/{assessment_id}/calculations/{version}/replay")
+    def calculation_replay(assessment_id: str, version: int):
+        get_record(assessment_id)
+        from bursa.review import replay
+        try:
+            return replay(app.state.store, assessment_id, version)
+        except KeyError:
+            raise HTTPException(404, "Calculation version not found") from None
+
+    @app.get("/assessments/{assessment_id}/timeline")
+    def run_timeline(assessment_id: str):
+        get_record(assessment_id)
+        from bursa.dossier import timeline
+        return timeline(app.state.store, assessment_id)
+
+    def export_dossier(assessment_id, version, form):
+        from bursa.dossier import NoCalculation, build
+        record = get_record(assessment_id)
+        try:
+            dossier = build(app.state.store, assessment_id, version)
+        except NoCalculation as error:
+            raise HTTPException(404, str(error)) from None
+        with span(app.state.store.evidence, assessment_id, "export_dossier", {"version": dossier["calculation"]["version"], "format": form}, "report") as observation:
+            observation.finish({"dossier_version": dossier["dossier_version"], "content_sha256": dossier["content_sha256"],
+                                "result_sha256": dossier["calculation"]["result_sha256"], "replay_matches": dossier["replay"]["matches"]})
+        stem = "".join(ch if ch.isalnum() else "-" for ch in record["metadata"]["issuer"]).strip("-")[:60] or "assessment"
+        return dossier, f"{stem}-dossier-v{dossier['calculation']['version']}"
+
+    @app.get("/assessments/{assessment_id}/dossier")
+    def dossier_json(assessment_id: str, version: int | None = None, download: bool = False):
+        dossier, name = export_dossier(assessment_id, version, "json")
+        headers = {"Content-Disposition": f'attachment; filename="{name}.json"'} if download else {}
+        return JSONResponse(dossier, headers=headers)
+
+    @app.get("/assessments/{assessment_id}/dossier.html", response_class=HTMLResponse)
+    def dossier_html(assessment_id: str, version: int | None = None):
+        from bursa.dossier import render_html
+        dossier, _ = export_dossier(assessment_id, version, "html")
+        return HTMLResponse(render_html(dossier))
 
     @app.get("/assessments/{assessment_id}/traces")
     def traces(assessment_id: str):

@@ -2,7 +2,7 @@
 
 Recorded: 11 December 2026. This is the current proposed POC workflow. The earlier 29-row explanation mixed workflow nodes, tool calls and implementation operations; it does not define 29 required workflow nodes.
 
-Scope remains a local POC, no deployment, and business-income screening only. M1/M2 implement the persistent graph, extraction and source viewer; M3 implements mapping/coverage with controlled tests, while live-model validation needs an API key. Node 4's investigator and financial calculations remain placeholders. See [progress](progress.md) and the [per-node observability contract](observability-and-evidence.md).
+Scope remains a local POC, no deployment, and business-income screening only. M1/M2 implement the persistent graph, extraction and source viewer; M3 implements mapping/coverage; M4 node 4's Haiku investigator; M5 the reviewer's ledger and the frozen Decimal calculation; M6 node 6's dossier and the run timeline. See [progress](progress.md) and the [per-node observability contract](observability-and-evidence.md).
 
 Implementation selections: LangGraph, Haiku 5.5 through the Anthropic SDK, SQLite FTS5, and English digital PDFs first. See [implementation plan](implementation-plan.md) and [progress tracker](progress.md).
 

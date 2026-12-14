@@ -1,14 +1,14 @@
 # POC implementation progress
 
-Updated: 13 December 2026 (Asia/Kuala_Lumpur).
+Updated: 14 December 2026 (Asia/Kuala_Lumpur).
 
-**Current state: M1–M4 completed; adjudicated evaluation of coverage is deferred to M6. M5–M6 not started.** New assessments extract real evidence, expose exact source positions and record per-node input/process/output traces. M3 does not silently substitute mocked model coverage. The M4 investigator proposes income facts, classifications and a provisional ratio for review; the reviewed calculation (M5) is not built, so no screening result is produced. See [implementation plan](implementation-plan.md) and [observability/evidence contract](observability-and-evidence.md).
+**Current state: M1–M5 completed. M6 is built (dossier, run timeline, browser flow) and waits for its live acceptance run: a person's review of a real report, and approval for live evaluation on more reports.** New assessments extract real evidence, expose exact source positions and record per-node input/process/output traces. M3 does not silently substitute mocked model coverage. The M4 investigator proposes income facts, classifications and a provisional ratio. In M5 the reviewer accepts, corrects or rejects each proposal with a reason on the **Review & result** screen; accepting the review freezes a Decimal calculation as a numbered version that replays without a model call. The result is a pass or fail of the business-income screen only, or insufficient evidence. Each frozen version exports as a printable dossier and a JSON file that re-checks without the database or a model; **Timeline & cost** shows every run's stages, timings, tokens, estimated cost, refusals and errors. See [implementation plan](implementation-plan.md) and [observability/evidence contract](observability-and-evidence.md).
 
 ## Status and next action
 
 Allowed milestone statuses: **Not started / In progress / Blocked / Done**. Mark Done only when the milestone acceptance checks pass; record commands/results and relevant artifacts. A checked implementation task is not proof that its entire milestone is complete.
 
-**Next action:** if approved (it costs money), run the investigator live on one report with its financial statements and review its proposals. Do not begin M5 automatically.
+**Next action:** the user reviews the Heineken reference run (round 13, still *ready for review*) on **Review & result**, accepts it, and checks its dossier. That is M6's real-report acceptance run. Then, if approved (it costs money), run live on more representative public reports and adjudicate their coverage.
 
 | ID | Milestone | Status | Verification evidence |
 | --- | --- | --- | --- |
@@ -16,8 +16,8 @@ Allowed milestone statuses: **Not started / In progress / Blocked / Done**. Mark
 | M2 | PDF extraction and source highlighting | Done | Real Docling smoke checks; geometry/integrity/versioning tests; evidence browser test |
 | M3 | Search index, document mapping and coverage | Done | Controlled tests pass, including 200 pages. Live runs on two reports (152 and 137 pages) accounted for every element; furniture rule fixed (`scope-v2`) and undecodable pages flagged after the scoring. 37 backend tests and both browser suites passed (2026-12-13). Adjudicated evaluation deferred to M6 |
 | M4 | Investigator subgraph and screening tools | Done | Scripted acceptance test passes: follows Note 28 from page 1 to page 7, finds and resolves a RM30k difference from the continuation page, and pauses for the undisclosed cinema share of rent. 44 backend tests, frontend type-check and build, and both browser suites passed (2026-12-13). No live Haiku run yet |
-| M5 | Human review, ledgers and calculation | Not started | None |
-| M6 | Dossier, execution timeline and end-to-end validation | Not started | None |
+| M5 | Human review, ledgers and calculation | Done | Threshold (below, exactly 5%, just under 5% shown as 5.0000%, above), allocation, overlap, double-counting, insufficient-evidence and replay tests pass; a correction after completion freezes version 2 and leaves version 1 unchanged. 100 backend tests, TypeScript check and build passed (2026-12-14). Checked by hand in a browser on a copy of the Heineken data. Browser suites not run (ports in use by the user's servers) |
+| M6 | Dossier, execution timeline and end-to-end validation | In progress | Built and tested: 103 backend tests, TypeScript check and build, and all three browser suites passed (2026-12-14), including a new browser test of the whole review-to-dossier flow. A dossier built on a copy of the Heineken data reproduced from its file. Remaining: a person's acceptance of a real report on the user's data, and live evaluation on more reports (needs approval) |
 
 ## M1. Local foundation and graph skeleton
 
@@ -114,27 +114,71 @@ Verification (2026-12-13): `uv run pytest -q tests` 44 passed; `tsc --noEmit` an
 
 ## M5. Human review, ledgers and calculation
 
-- [ ] Build separate numerator/denominator ledgers with decimal values and overlap relationships.
-- [ ] Seed policy versions and require unresolved applicability confirmation.
-- [ ] Support reviewed corrections, rejection and return to investigation with revision history.
-- [ ] Validate/freeze inputs and calculate strict benchmark results using Decimal.
-- [ ] Test threshold/allocation cases, unresolved evidence and calculation replay.
+- [x] Build separate numerator/denominator ledgers with decimal values and overlap relationships (`backend/bursa/review.py`, table `review_ledger`; breakdowns from reconciliations, overlap and double counting blocked).
+- [x] Seed policy versions and require unresolved applicability confirmation (`policy:<id>` applies / does not apply; policies from M4's `sc-business-income-2026-12-11`).
+- [x] Support reviewed corrections, rejection and return to investigation with revision history (append-only ledger with reasons and Undo; sending the review back keeps the decisions; stale decisions refused).
+- [x] Validate/freeze inputs and calculate strict benchmark results using Decimal (snapshot + pure `calculate`; table `calculations` with SHA-256; strict test before rounding).
+- [x] Test threshold/allocation cases, unresolved evidence and calculation replay (`tests/test_review.py`, 8 tests).
+- [x] **Review & result** screen (`frontend/src/LedgerView.tsx`): result preview with what is still needed, group total income parts, figures and treatments with editors, policies awaiting confirmation, questions and checks, company disclosure lines, frozen versions with replay, decision history.
 
 Acceptance: reviewed values are traceable; boundary cases are correct; saved calculations reproduce without model calls.
 
-Dependencies: M4. Accounting/policy uncertainty blocks affected cases, not the whole scaffold. Verification: not run.
+Dependencies: M4. Accounting/policy uncertainty blocks affected cases, not the whole scaffold.
+
+Verification (2026-12-14):
+
+- `.venv/Scripts/python.exe -m pytest -q tests --basetemp=.cache/pytest-m5-all -p no:cacheprovider`: **100 passed**. `tests/test_review.py` covers:
+  - **Thresholds:** exactly 5% fails; 2,624.99 / 52,500 passes although it is shown as 5.0000%; 5.7143% fails. Every correction is kept with its reason.
+  - **Allocations:** rent split 0.4 cinema tenant / 0.6 permissible waits for the policy's confirmation, then passes at 1.2762%. Also treating the total it belongs to is blocked as overlap.
+  - **Invalid decisions:** shares that do not add to 1, a non-classifying policy, a missing reason, a figure that is not live, a non-number and a stale revision. All are refused, and nothing is recorded.
+  - **Insufficient evidence:** undecided figures (one task each, the parts of group total income shown as waiting for them), a missing part, mixed currency, group total income of zero or less, coverage gaps and a year before the benchmark.
+  - **Fail on settled items:** it stands while other items are undecided; a permissible case gives insufficient evidence with the range.
+  - **Questions, contradictions and double counting.**
+  - **End to end, through the API and the real graph:**
+    - 422 for a bad allocation and 409 for stale decisions or a stale accept;
+    - accepting completes with a pass at 1.2762%, and replay matches;
+    - a correction after completion freezes version 2 at 2.5143%, and version 1 is unchanged;
+    - a tampered snapshot replays as not matching;
+    - traces include `review_ledger_decision`, `reviewed_calculation` and `calculate_and_report`.
+- `npm run build` from `frontend`: TypeScript check and Vite build **passed**.
+- Heineken, on a copy of round 13's records:
+  - Before any decision: insufficient evidence.
+  - Figures accepted, the question closed, share of profit confirmed absent, coverage acknowledged and other income's treatment left undecided: **fails** at 99.7708% on settled items, with the RM1,010k under-declaration warning.
+  - Other income accepted as alcohol: fails at 100%.
+  - In a browser on the same copy: decisions recorded, accepting froze version 1, and **Replay** showed an identical result. The user's own assessment was not changed.
+- Not run: both browser suites (ports 8000 and 5173 are used by the user's servers). No model calls were made. Decisions in design decisions §12.
 
 ## M6. Dossier and end-to-end demonstration
 
-- [ ] Export JSON and printable HTML dossier with evidence, coverage and review history.
-- [ ] Add local graph/model/tool timeline, token usage, estimated cost and diagnostic telemetry.
-- [ ] Complete mocked backend/graph tests and browser smoke flow.
-- [ ] Run explicit live-model evaluation on representative public reports.
-- [ ] Finish setup/usage instructions, measured results and known limitations.
+- [x] Export JSON and printable HTML dossier with evidence, coverage and review history (`backend/bursa/dossier.py`; `GET /dossier`, `GET /dossier.html`; `python -m bursa.dossier verify <file>` reproduces it offline).
+- [x] Add local graph/model/tool timeline, token usage, estimated cost and diagnostic telemetry (`GET /timeline`; **Timeline & cost** view; errors counted once where they started).
+- [x] Complete mocked backend/graph tests and browser smoke flow (`tests/test_dossier.py`; `frontend/e2e/review.spec.ts` seeded by `tests/e2e_seed.py`; browser test ports configurable).
+- [ ] Run explicit live-model evaluation on representative public reports. *Costs money: waits for approval. Heineken (13 rounds) is measured; more reports and adjudicated coverage are not.*
+- [x] Finish setup/usage instructions, measured results and known limitations (README: end-to-end walkthrough, tests, known limitations, measured results).
+- [ ] A real report completes all six stages on the user's data. *Waits for the user's review of Heineken round 13.*
 
 Acceptance: a real report completes the workflow and produces a traceable, reproducible business-income result or a justified insufficient-evidence result.
 
-Dependencies: M1-M5; live API access and selected reports. Verification: not run.
+Dependencies: M1-M5; live API access and selected reports.
+
+Verification (2026-12-14):
+
+- `.venv/Scripts/python.exe -m pytest -q tests --basetemp=.cache/pytest-m6-all -p no:cacheprovider`: **103 passed**. `tests/test_dossier.py` (3 tests) covers:
+  - **The dossier:** 404 before anything is frozen. The itemised numerator and group total income each cite evidence on the right page. The file holds the policy set and applicability, the ledger with reasons, the review rounds, coverage and the investigation.
+  - **Reproduction:** the same content hash on a second export. The file reproduces with no database or model, and the command exits 0. An edited input or headline is caught, and the command exits 1.
+  - **The printable page:** fixed wording, escaped company name, hashes and evidence anchors. Each export is traced.
+  - **Versions:** an earlier version stays exportable and says a later one exists.
+  - **Insufficient evidence:** it is explained in the dossier.
+  - **The timeline:**
+    - stages and timings per run;
+    - tokens, cost, models and prompt versions by step and by run;
+    - one error where it started;
+    - refusals with reasons and the second check's verdicts;
+    - records outside the runs.
+- `npm run build` from `frontend`: TypeScript check and build **passed**.
+- Browser suites, run on ports 8299 and 5299 beside the user's app (`BURSA_E2E_API_PORT`, `BURSA_E2E_UI_PORT`): mock workflow **1 passed**, evidence **1 passed**, and the new review flow **1 passed**. The review flow decides in the browser, accepts, sees "Passes the business-income screen: 1.2762%", replays, checks both runs on the timeline, opens the printable dossier, then downloads the JSON and verifies it offline. Screenshots and the printed dossier are under `frontend/test-results/review/`.
+- **Heineken, on a copy of the data:** the dossier for version 1 (fails, 100%) reproduced from its file. Printed to A4, it is 4 pages. The timeline shows 18 runs, 478 model calls, about US$1.03 in all, 179 refused tool calls and 4 errors. The user's own assessment was not changed.
+- No model calls were made. Decisions in design decisions §13.
 
 ## Documentation delivery
 
@@ -182,6 +226,8 @@ Record future changes here with date, reason and impact on milestones. Keep appl
 | 2026-12-13 | Eleventh live investigation (Heineken): shortest and cheapest run (14 turns, ~US$0.032, 3 refused calls); right result (99.77%, 100% if other income is confirmed as alcohol); the 11.18 fixes held. Problems: a question about the disclosure, asked before reading it, skipped the comparison and lost the under-declared interest finding; the second check got page 74's table cut off before the finance income line; a false double-counting warning for two rows of one table. Fixed: a disclosure question needs its figures recorded first (unless the disclosure pages hold no readable figures); the second check gets compacted tables (up to 4,000 characters) and each figure's row; double counting means same evidence and same amount; prompt investigator-v13, verifier-v4. Heineken investigation records cleared | 87 backend tests passed; browser suites not run (ports in use by the user's servers). Not yet re-run live. Design decisions §11.19 |
 | 2026-12-14 | Twelfth live investigation (Heineken): right result again (99.77%, 100% if other income is confirmed as alcohol); 14 turns, 50 calls (6 refused, 3 not run); the 11.19 fix held (disclosure figures recorded before any question about them). Problems: the company's non-compliant total on page 113 was never recorded (its call was over the per-turn limit and not sent again) and one matched line counted as comparing the disclosure, so the under-declared interest finding was lost; a withdrawn duplicate figure left its classification live. Fixed: the disclosure counts as compared only once its stated total income and its declared non-compliant income are both recorded (a question is the way out only if the pages have no figures or the tools refused the figure); withdrawing a figure withdraws its classification, part, comparisons and reconciliations; prompt investigator-v14. Heineken investigation records cleared | 91 backend tests passed; TypeScript check and build passed; browser suites not run (ports in use by the user's servers). Checked on a copy of round 12's records. Not yet re-run live. Design decisions §11.20 |
 | 2026-12-14 | Thirteenth live investigation (Heineken): best run so far and the reference run for this report (records kept): right result (99.77%, 100% if other income is confirmed as alcohol); 11 turns, 34 calls, none refused or over the limit; both disclosure figures recorded in turn 4, and the under-declared bank interest found again. Misleading: the under-declaration was given as 7,440, mixing the settled 1,010 of interest with 6,430 of other income awaiting a decision. Fixed: the comparison and the review page show settled and pending amounts apart, as the ratio does | 92 backend tests passed; TypeScript check and build passed; browser suites not run (ports in use by the user's servers). Checked on round 13's records. Design decisions §11.21 |
+| 2026-12-14 | Built M6: the dossier for each frozen version (JSON and printable HTML, fixed wording, evidence quoted with pages, offline re-check with `python -m bursa.dossier verify`), **Timeline & cost** (runs, stages, timings, tokens, estimated cost, model and prompt versions, refusals, errors once where they started), dossier links on the result, a seeded browser test of the whole review-to-dossier flow, configurable browser-test ports, and README walkthrough, limitations and measured results | 103 backend tests passed (3 new); TypeScript check and build passed; all three browser suites passed on ports 8299/5299 beside the user's app. A Heineken dossier on a copy reproduced from its file. Awaiting: the user's acceptance of a real report, and approval for live evaluation. Design decisions §13 |
+| 2026-12-14 | Implemented M5: append-only reviewer ledger (accept, correct, reject with reasons, allocations across policies, policy confirmation, closing questions, acknowledging checks), overlap and double-counting rules, a snapshot-based Decimal calculation with a strict 5% test before rounding, frozen versions with SHA-256 and model-free replay, the **Review & result** screen, and ledger, calculation and replay APIs | 100 backend tests passed (8 new); TypeScript check and build passed; checked by hand in a browser on a copy of the Heineken data (fails at 99.77% on settled items, 100% with other income accepted as alcohol; replay identical). Browser suites not run (ports in use by the user's servers). Design decisions §12 |
 | 2026-12-13 | Seventh live investigation (Heineken): same complete result as round 6 (99.77%; 100% if other income is confirmed as alcohol), finance income from Note 14; 45 turns, ~US$0.10. Problems: the 11.12 evidence rule refused the note's own descriptive line five times, two nonsensical comparisons (revenue against the company's total; other income against its alcohol line) that would show false alarms, and finance income added to total income twice. Fixed: a table line that says what the income is (no figures, three or more non-generic words) counts as activity evidence on any page; comparisons are like for like, one audited line per company line; the company's declared non-compliant income is compared in code with what the audited figures show (less declared is a finding; more declared blocks finishing); a figure is in group total income once; prompt investigator-v9. Checked on round 7's data: Heineken declares RM7,440k less non-compliant income than found. Heineken investigation records cleared | 76 backend tests, type-check and build passed; browser suites not run (ports in use by the user's servers). Not yet re-run live. Design decisions §11.15 |
 | 2026-12-13 | Sixth live investigation (Heineken): first complete result: ratio 99.77% (100% if other income is confirmed as alcohol), all three income lines from the audited statement matching the company's total, revenue classified alcohol with the business description cited, disclosure compared; 37 turns, ~US$0.08. Remaining: 19 refused re-reads of two tables (the log kept only table padding), the same comparison recorded three times, and a question naming classified figures. Fixed: tables kept in the reading log compacted with their figures, a repeated comparison returns the earlier result, questions may name only figures with something open, and the view shows which question leaves each figure open; prompt investigator-v8. Heineken investigation records cleared | 73 backend tests, type-check and build passed; browser suites not run (ports in use by the user's servers). Not yet re-run live. Design decisions §11.14 |
 | 2026-12-13 | Fifth live investigation (Heineken): figures right (revenue, other income and finance income from the audited statement; total matches the company's 2,805,888; disclosure compared), but revenue was never classified, so the view showed a pass-like 0.036%; Haiku twice tried *permissible* for beer revenue (refused by the word check); 60-turn limit hit after 32 refused repeat reads; ~US$0.10. Fixed: no ratio while income is unclassified (a range from classified items to worst case instead), the reading log keeps the text read and search results, a turns-left notice, a stop after 3 turns of refused calls, a closest-match search fallback for the investigator, and a plain prompt rule that prohibited activities are never permissible, with each policy's rule in the policy list; prompt investigator-v7. Heineken investigation records cleared | 70 backend tests, type-check and build passed; browser suites not run (ports in use by the user's servers). Not yet re-run live. Design decisions §11.13 |
@@ -196,8 +242,9 @@ Record future changes here with date, reason and impact on milestones. Keep appl
 
 ## Open inputs and limitations
 
-- Anthropic API access is needed to validate M3 live. Configure ANTHROPIC_API_KEY in the project-root .env (next to .env.example); never paste secrets into this tracker.
-- Representative English digital reports and adjudicated financial examples have not yet been selected.
+- ANTHROPIC_API_KEY is configured in the project-root .env (next to .env.example); never paste secrets into this tracker.
+- Representative English digital reports beyond Heineken and Bank Islam, and adjudicated financial examples, have not yet been selected; running them costs money and waits for approval.
+- Known limitations and measured results are summarised in the [README](../README.md#known-limitations).
 - Known extraction limitations from the first real report are listed in design decisions §10.7.
 - Synthetic geometry and real Docling smoke checks have been measured as above. Broader real-report accuracy and live model quality/cost remain unmeasured.
 - Detailed accounting mappings and rule-specific applicability must be reviewed for affected cases; do not resolve them by guessing.
