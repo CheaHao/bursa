@@ -9,11 +9,13 @@ import json
 import re
 import time
 import uuid
+from contextlib import closing
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from bursa import llm
 from bursa.coverage import ModelNotConfigured
 from bursa.policies import BY_ID as POLICY, CLASSIFYING, POLICIES, POLICY_SET
 from bursa.store import now
@@ -23,6 +25,7 @@ PROMPT_VERSION = "investigator-v14"
 MAX_SAME_READ = 2   # an identical read is answered twice (once fresh, once from the log), then refused
 READ_TOOLS = {"search_evidence", "read_evidence", "read_page", "list_coverage", "find_note", "get_policies"}
 MAX_CALLS_PER_TURN = 5
+LOCAL_MAX_TOKENS = 4000      # the answer's share of a local model's context (same as Haiku's max_tokens)
 MAX_REFUSED_TURNS = 3    # turns in a row in which every call was refused before the session stops
 FEW_TURNS_LEFT = 8       # from here on, the to-do list asks the agent to settle what it has
 LOG_EVIDENCE = 40        # evidence texts kept in the reading log
@@ -1225,22 +1228,25 @@ def tool_definitions():
 
 
 class HaikuInvestigator:
-    """One model turn: send the case summary, receive tool calls. Transient API errors retry twice."""
+    """One model turn: send the case summary, receive tool calls. Transient API errors retry twice.
+    Goes through the gateway: Haiku by default, or the local model (settings.local)."""
 
     def __init__(self, settings, repository, assessment_id):
         self.settings, self.repository, self.assessment_id = settings, repository, assessment_id
 
     def turn(self, content):
-        from anthropic import Anthropic, APIConnectionError, RateLimitError, InternalServerError
+        if self.settings.local:
+            return self.turn_local(content)
+        from anthropic import APIConnectionError, RateLimitError, InternalServerError
         request = {"model": self.settings.anthropic_model, "system": SYSTEM,
                    "messages": [{"role": "user", "content": json.dumps(content, ensure_ascii=False, default=str)}],
                    "tools": tool_definitions(), "tool_choice": {"type": "any"}, "thinking": {"type": "disabled"}}
         with span(self.repository, self.assessment_id, "haiku_investigator_turn", {"prompt_version": PROMPT_VERSION, "request": request}, "model") as observation:
             if not self.settings.anthropic_api_key:
                 observation.step("configuration_check", {"configured": False, "environment_variable": "ANTHROPIC_API_KEY"})
-                raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the .env file in the project root (next to .env.example), then restart the backend and resume.")
-            client = Anthropic(api_key=self.settings.anthropic_api_key, max_retries=0, timeout=120)
-            try:
+                raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the .env file in the project root (next to .env.example), then restart the gateway and the backend and resume.")
+            client = llm.anthropic_client(self.settings, 120)
+            with llm.gateway_errors(self.settings), closing(client):
                 for attempt in range(1, 4):
                     try:
                         count = client.messages.count_tokens(**request).input_tokens
@@ -1262,8 +1268,16 @@ class HaikuInvestigator:
                         if attempt == 3:
                             raise
                         time.sleep(attempt)
-            finally:
-                client.close()
+
+    def turn_local(self, content):
+        request = llm.local_request(self.settings, SYSTEM, json.dumps(content, ensure_ascii=False, default=str), LOCAL_MAX_TOKENS,
+                                    tools=llm.function_tools(tool_definitions()), tool_choice="required")
+        with span(self.repository, self.assessment_id, "haiku_investigator_turn", {"prompt_version": PROMPT_VERSION, "request": request}, "model") as observation:
+            with llm.gateway_errors(self.settings):
+                choice, usage, response_id = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request)
+            found = llm.tool_calls(choice.message)
+            observation.finish({"tool_calls": found, "response_artifact_id": response_id}, **llm.local_metadata(self.settings, usage, PROMPT_VERSION))
+            return found
 
 
 def case_summary(store, assessment_id, run_id):

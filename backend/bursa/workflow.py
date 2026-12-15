@@ -72,7 +72,7 @@ def build_graph(store: Store, checkpointer: SqliteSaver, settings=None, investig
     def coverage(state):
         if real(state):
             from bursa.coverage import run_coverage
-            step(state, "map_and_review_coverage", "Reviewing every evidence element in bounded Haiku batches.")
+            step(state, "map_and_review_coverage", f"Reviewing every evidence element in bounded {settings.model_label} batches.")
             run_id = run_coverage(store, settings, state["assessment_id"], state["extraction_run_id"])
             return {"stage": "map_and_review_coverage", "coverage_run_id": run_id}
         return step(state, "map_and_review_coverage", "Mock: coverage placeholder; no claim of page coverage.")
@@ -82,7 +82,7 @@ def build_graph(store: Store, checkpointer: SqliteSaver, settings=None, investig
             step(state, "investigate_income", "Mock Agent: request placeholder inspection, then request review.", per_round=True)
             return {"needs_tool": state.get("tools_round", 0) < state["review_round"], "investigation_open": False}
         assessment_id = state["assessment_id"]
-        step(state, "investigate_income", "Investigator: Haiku chooses tools to find, check and classify income.", per_round=True)
+        step(state, "investigate_income", f"Investigator: {settings.model_label} chooses tools to find, check and classify income.", per_round=True)
         record = store.get(assessment_id)
         prior = [r for r in store.reviews(assessment_id) if r["review_round"] == state["review_round"] - 1]
         instruction = prior[0]["payload"].get("note", "") if prior else ""

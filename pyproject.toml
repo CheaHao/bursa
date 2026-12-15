@@ -14,6 +14,7 @@ dependencies = [
     "pdfplumber>=0.11,<1",
     "anthropic>=0.80,<1",
     "opentelemetry-sdk>=1.30,<2",
+    "openai>=2,<3",
 ]
 
 [dependency-groups]

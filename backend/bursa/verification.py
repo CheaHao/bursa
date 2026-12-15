@@ -12,10 +12,12 @@ workflow continues; the check is optional and never blocks review.
 """
 import json
 import time
+from contextlib import closing
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from bursa import llm
 from bursa.coverage import ModelNotConfigured
 from bursa.investigation import POLICY, ProposeClassification, ToolRejected, Toolbox, compact_table, disclosure_page, ensure_tables, provisional, records, session, source_of
 from bursa.policies import CLASSIFYING, POLICY_SET
@@ -27,6 +29,7 @@ PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2, 10), "claud
 # Models that accept the API's server-side refusal fallback. Haiku 5.5 does not.
 FALLBACK_MODELS = ("claude-opus-5", "claude-sonnet-5-5", "claude-fable-5")
 EVIDENCE_CHARS = 1500
+LOCAL_MAX_TOKENS = 8000      # the answer's share of a local model's context
 # Tables are sent without their padding and separator rows, with more room (design decisions 11.19; Heineken
 # round 11: page 74's 3,501-character table was cut at 1,500, before the finance income line).
 TABLE_CHARS = 4000
@@ -134,7 +137,9 @@ class ModelVerifier:
         self.settings, self.repository, self.assessment_id = settings, repository, assessment_id
 
     def check(self, content):
-        from anthropic import Anthropic, APIConnectionError, InternalServerError, RateLimitError, transform_schema
+        if self.settings.local:
+            return self.check_local(content)
+        from anthropic import APIConnectionError, InternalServerError, RateLimitError, transform_schema
         request = {"model": self.settings.bursa_verifier_model, "system": SYSTEM, "max_tokens": 16000,
                    "messages": [{"role": "user", "content": json.dumps(content, ensure_ascii=False, default=str)}],
                    "output_config": {"effort": self.settings.bursa_verifier_effort,
@@ -145,9 +150,9 @@ class ModelVerifier:
         with span(self.repository, self.assessment_id, "verifier_check", {"prompt_version": PROMPT_VERSION, "request": request}, "model") as observation:
             if not self.settings.anthropic_api_key:
                 observation.step("configuration_check", {"configured": False, "environment_variable": "ANTHROPIC_API_KEY"})
-                raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the backend and resume.")
-            client = Anthropic(api_key=self.settings.anthropic_api_key, max_retries=0, timeout=300)
-            try:
+                raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the gateway and the backend and resume.")
+            client = llm.anthropic_client(self.settings, 300)
+            with llm.gateway_errors(self.settings), closing(client):
                 for attempt in range(1, 4):
                     try:
                         response = client.beta.messages.create(**request)
@@ -172,8 +177,18 @@ class ModelVerifier:
                         if attempt == 3:
                             raise
                         time.sleep(attempt)
-            finally:
-                client.close()
+
+    def check_local(self, content):
+        request = llm.local_request(self.settings, SYSTEM, json.dumps(content, ensure_ascii=False, default=str), LOCAL_MAX_TOKENS,
+                                    response_format=llm.json_format(VerifierOutput))
+        with span(self.repository, self.assessment_id, "verifier_check", {"prompt_version": PROMPT_VERSION, "request": request}, "model") as observation:
+            with llm.gateway_errors(self.settings):
+                choice, usage, response_id = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request)
+            if choice.finish_reason == "length":
+                raise ValueError("The second check's answer was cut off.")
+            output = VerifierOutput.model_validate_json(llm.json_text(choice.message.content))
+            observation.finish(output.model_dump(), **llm.local_metadata(self.settings, usage, PROMPT_VERSION))
+            return output
 
 
 def change(toolbox, target, verdict, settings):
@@ -198,7 +213,7 @@ def change(toolbox, target, verdict, settings):
     except ToolRejected as error:
         return {"blocked": str(error)}
     original = POLICY.get(data["policy_id"], {}).get("title", data["policy_id"])
-    note = f"Changed by the second check ({settings.bursa_verifier_model}) from {original} to {policy['title']}: {verdict.reason}"
+    note = f"Changed by the second check ({settings.verifier_model}) from {original} to {policy['title']}: {verdict.reason}"
     new_id = toolbox.record("classification", "needs_review" if reasons else "proposed", {
         **proposal.model_dump(), "policy_set": POLICY_SET, "factor": policy["factor"], "policy_title": policy["title"], "fact_label": fact["label"],
         "review_reason": " ".join(r for r in reasons if r) or None, "changed_by": "second_check", "change_note": note, "replaces": data["short_id"],
@@ -230,7 +245,7 @@ def verify_session(store, settings, assessment_id, session_id, verifier):
     except ModelNotConfigured:
         raise
     except Exception as error:   # optional check: record and continue to review
-        tools("run").record("verification_run", "failed", {"session_id": session_id, "model": settings.bursa_verifier_model, "error": safe_error(error),
+        tools("run").record("verification_run", "failed", {"session_id": session_id, "model": settings.verifier_model, "error": safe_error(error),
                                                           "note": "The second check did not run; proposals are unchanged."})
         return {"status": "failed"}
     seen, ignored, flagged, changed = set(), [], [], []
@@ -242,7 +257,7 @@ def verify_session(store, settings, assessment_id, session_id, verifier):
         seen.add(verdict.record_id)
         toolbox = tools(verdict.record_id)
         action = change(toolbox, target, verdict, settings) if verdict.verdict == "disagree" else None
-        toolbox.record("verification", verdict.verdict, {**verdict.model_dump(), "target_kind": target["kind"], "model": settings.bursa_verifier_model,
+        toolbox.record("verification", verdict.verdict, {**verdict.model_dump(), "target_kind": target["kind"], "model": settings.verifier_model,
                                                          "suggested_policy_title": POLICY.get(verdict.suggested_policy_id or "", {}).get("title"),
                                                          "action": "changed" if action and action.get("new_id") else "flagged" if verdict.verdict != "agree" else "none",
                                                          **(action or {})})
@@ -260,8 +275,8 @@ def verify_session(store, settings, assessment_id, session_id, verifier):
     missing = sorted(set(targets) - seen)
     for record_id in missing:
         tools(record_id).record("verification", "not_checked", {"record_id": record_id, "verdict": "not_checked", "reason": "The second check gave no answer for this item.",
-                                                                "target_kind": targets[record_id]["kind"], "model": settings.bursa_verifier_model})
-    data = {"session_id": session_id, "model": settings.bursa_verifier_model, "prompt_version": PROMPT_VERSION, "checked": len(seen),
+                                                                "target_kind": targets[record_id]["kind"], "model": settings.verifier_model})
+    data = {"session_id": session_id, "model": settings.verifier_model, "prompt_version": PROMPT_VERSION, "checked": len(seen),
             "changed": changed, "flagged": flagged, "not_checked": missing, "ignored_unknown_ids": ignored}
     tools("run").record("verification_run", "completed", data)
     return data

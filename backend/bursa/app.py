@@ -6,6 +6,7 @@ from datetime import date
 from typing import Annotated
 import json
 
+import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import ValidationError
@@ -40,9 +41,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "Assessment not found") from None
 
+    def gateway_reachable():
+        try:
+            return httpx.get(f"{settings.gateway_url}/health/liveliness", timeout=1).is_success
+        except httpx.HTTPError:
+            return False
+
     @app.get("/health")
     def health():
-        return {"status": "ok", "mode": settings.bursa_workflow_mode, "model_calls_enabled": settings.bursa_workflow_mode == "evidence" and bool(settings.anthropic_api_key), "model": settings.anthropic_model, "fts5": True, "extraction_backend": settings.bursa_extraction_backend}
+        return {"status": "ok", "mode": settings.bursa_workflow_mode, "model_calls_enabled": settings.bursa_workflow_mode == "evidence" and settings.model_configured,
+                "provider": settings.bursa_llm_provider, "model": settings.model, "model_label": settings.model_label,
+                "gateway_url": settings.gateway_url, "gateway_reachable": gateway_reachable(),
+                "fts5": True, "extraction_backend": settings.bursa_extraction_backend}
 
     @app.get("/assessments")
     def assessments():

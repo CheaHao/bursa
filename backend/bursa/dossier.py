@@ -154,8 +154,8 @@ def timeline(store, assessment_id):
                                "models": dict(s["models"]), "prompt_versions": dict(s["prompt_versions"])} for name, s in sorted(by_step.items())],
             "refused_by_tool": dict(refused.most_common()),
             "executions": executions, "other_records": others, "errors": errors[-50:], "validation": findings,
-            "pricing_basis": "Estimated from each model call's recorded token usage at list prices (Haiku 5.5: US$0.10 / 1M input, US$0.50 / 1M output); "
-                             "cached tokens are not priced separately. Check actual billing in the Anthropic Console."}
+            "pricing_basis": "Estimated from each model call's recorded token usage at list prices (Haiku 5.5: US$0.10 / 1M input, US$0.50 / 1M output; "
+                             "local Ollama models through the gateway: no charge); cached tokens are not priced separately. Check actual billing in the Anthropic Console."}
 
 
 # ---------------------------------------------------------------- dossier
