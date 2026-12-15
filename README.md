@@ -125,7 +125,7 @@ npm.cmd run test:evidence   # extraction, search, highlights, manual region, nod
 npm.cmd run test:review     # review, accept, freeze, replay, timeline, dossier and its offline check
 ```
 
-Run the suites one at a time. Each starts its own servers with its own `data/e2e*` folder and disables the API key. The review suite first runs `tests/e2e_seed.py`, which takes the scripted 8-page report through the real graph to the review, without a model. The suites use ports 8000 and 5173 by default. To run them while the app is open, move them, for example `$env:BURSA_E2E_API_PORT = "8299"; $env:BURSA_E2E_UI_PORT = "5299"`.
+Run the suites one at a time. Each starts its own servers with its own `data/e2e*` folder, selects Haiku and disables the API key, so no model is called whatever `.env` says. The review suite first runs `tests/e2e_seed.py`, which takes the scripted 8-page report through the real graph to the review, without a model. The suites use ports 8000 and 5173 by default. To run them while the app is open, move them, for example `$env:BURSA_E2E_API_PORT = "8299"; $env:BURSA_E2E_UI_PORT = "5299"`.
 
 ## Known limitations
 

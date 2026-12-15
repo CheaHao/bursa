@@ -21,7 +21,11 @@ if (-not $env:LITELLM_MASTER_KEY -or -not $env:LITELLM_MASTER_KEY.StartsWith('sk
 if (-not $env:OLLAMA_API_BASE) { $env:OLLAMA_API_BASE = 'http://127.0.0.1:11434' }
 $url = [Uri]$(if ($env:BURSA_GATEWAY_URL) { $env:BURSA_GATEWAY_URL } else { 'http://127.0.0.1:4000' })
 
-$installed = if (Test-Path -LiteralPath $python) { & $python -c "import importlib.metadata as m; print(m.version('litellm'))" 2>$null } else { '' }
+# The check prints nothing when LiteLLM is missing (an interrupted install): in Windows PowerShell 5.1 any stderr
+# output here would stop the script under ErrorActionPreference Stop, before the reinstall below.
+$installed = if (Test-Path -LiteralPath $python) {
+  try { & $python -c "import importlib.metadata as m; print(next((d.version for d in m.distributions(name='litellm')), ''))" 2>$null } catch { '' }
+} else { '' }
 if ($installed -ne $version) {
   Write-Host "Installing LiteLLM $version into $venv (first run only)..."
   uv venv --cache-dir .cache/uv --python 3.13 --allow-existing $venv

@@ -162,6 +162,25 @@ def test_gateway_refusing_the_key_needs_configuration(tmp_path, monkeypatch):
         HaikuReviewer(settings, store.evidence, assessment_id).review([{"unit_id": "u1", "evidence_id": "e1", "kind": "paragraph", "text": "Revenue"}])
 
 
+def test_unreachable_gateway_with_haiku_needs_configuration(case, monkeypatch):
+    """The default route: a gateway that is not running stops coverage and the investigator with the start hint
+    (needs configuration, resumable) after the usual retries, instead of failing the run."""
+    store, settings, assessment_id, run_id, call, value = case
+    settings.anthropic_api_key, settings.litellm_master_key = ANTHROPIC_KEY, GATEWAY_KEY
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    attempts = []
+
+    def respond(request):
+        attempts.append(request.url.path)
+        raise httpx.ConnectError("connection refused")
+    fake_anthropic(monkeypatch, respond)
+    with pytest.raises(ModelNotConfigured, match=r"start-gateway\.ps1"):
+        HaikuReviewer(settings, store.evidence, assessment_id).review([{"unit_id": "u1", "evidence_id": "e1", "kind": "paragraph", "text": "Revenue"}])
+    with pytest.raises(ModelNotConfigured, match=r"start-gateway\.ps1"):
+        HaikuInvestigator(settings, store.evidence, assessment_id).turn({"turn": 1})
+    assert attempts and all(path.startswith("/anthropic/") for path in attempts)
+
+
 def test_unreachable_gateway_needs_configuration_then_resume_completes(tmp_path, monkeypatch):
     """Ollama through the fake gateway, end to end: first the gateway is down (needs configuration), then it is up and
     the same assessment resumes through coverage, the investigator and the second check to human review."""

@@ -1358,6 +1358,9 @@ On the 8-page synthetic report, with separate data folders; the user's data was 
 | Local, `qwen3.5:4b` | Coverage 38 of 38 (after §14.2's ID list), about 2 minutes. Investigator turns about 30 s each. Its proposed figures cited evidence IDs that do not exist, so the existing checks refused them. US$0. |
 | Haiku through the gateway | Every request returned 200 (5 token counts, 5 messages). Coverage 38 of 38, about US$0.011. The investigator wrote the currency as "RM" instead of "MYR" and was refused. |
 | Haiku direct, pre-change code (comparison) | Same: "RM" refused on every proposal, about US$0.013. This is model behaviour on this report, not the gateway. Not addressed here. |
+| Haiku second check through the gateway | The runs above produced nothing for it to check, so it was run once on its own, on a seeded classification from the test fixtures: the beta messages route with `output_config` went through the pass-through and the check completed (1 checked, 1 changed). 3,207 input and 805 output tokens, about US$0.0007. |
+| Gateway up, Ollama not reachable | A second gateway pointed at a closed port: the backend stopped with "The gateway could not reach Ollama. Start Ollama …, then resume" (needs configuration). |
+| Start script, no API key, interrupted install | In a copy of the project whose gateway environment had no LiteLLM, with `ANTHROPIC_API_KEY` empty: the script installed LiteLLM and started the gateway with all four models. The local option needs no Anthropic key. |
 
 - **Gateway log noise:** LiteLLM logs "Unable to prepare pass-through success logging" (KeyError `content`) for pass-through token counts. It is LiteLLM's own spend logging; the responses are unaffected.
 - **Not measured:** local-model quality on real reports. Expect it to be well below Haiku's. The checks that stop invented figures still apply (§11.2), as do the second check and human review.
