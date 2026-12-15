@@ -120,8 +120,14 @@ class HaikuReviewer:
                         time.sleep(attempt)
 
     def review_local(self, units):
+        # Ollama keeps its output to the schema, so the schema lists the exact IDs of this batch: a small model
+        # otherwise shortens them (a live run dropped "#part1" from every unit ID, so no answer could be used).
+        response_format = llm.json_format(BatchOutput)
+        properties = response_format["json_schema"]["schema"]["properties"]
+        properties["items"]["items"]["properties"]["unit_id"]["enum"] = [u["unit_id"] for u in units]
+        properties["sections"]["items"]["properties"]["evidence_id"]["enum"] = list(dict.fromkeys(u["evidence_id"] for u in units))
         request = llm.local_request(self.settings, SYSTEM_LOCAL, json.dumps({"units": units}, ensure_ascii=False), LOCAL_MAX_TOKENS,
-                                    response_format=llm.json_format(BatchOutput))
+                                    response_format=response_format)
         with span(self.repository, self.assessment_id, "haiku_coverage_batch", {"prompt_version": LOCAL_PROMPT_VERSION, "request": request}, "model") as observation:
             with llm.gateway_errors(self.settings):
                 choice, usage, response_id = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request)

@@ -236,6 +236,11 @@ def test_ollama_coverage_uses_chat_completions_with_a_json_schema(tmp_path, monk
     schema = body["response_format"]["json_schema"]
     assert body["response_format"]["type"] == "json_schema" and schema["name"] == "BatchOutput"
     assert "$defs" not in json.dumps(schema) and "$ref" not in json.dumps(schema)      # inlined for Ollama
+    # Ollama's output must use the exact IDs sent (a small model dropped "#part1" from every ID in a live run).
+    units = json.loads(body["messages"][1]["content"])["units"]
+    properties = schema["schema"]["properties"]
+    assert properties["items"]["items"]["properties"]["unit_id"]["enum"] == [u["unit_id"] for u in units]
+    assert properties["sections"]["items"]["properties"]["evidence_id"]["enum"] == list(dict.fromkeys(u["evidence_id"] for u in units))
     assert not {"thinking", "tools", "tool_choice", "output_config"} & set(body)
     summary = coverage_summary(store, assessment_id)
     assert summary["run"]["model"] == "qwen3.5:4b" and summary["run"]["prompt_version"] == PROMPT_VERSION + "+json"
