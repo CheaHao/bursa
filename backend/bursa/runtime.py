@@ -138,14 +138,27 @@ class Runtime:
                 self.active_id = None
 
     def _execute(self, assessment_id):
-        with span(self.store.evidence, assessment_id, "workflow_execution", {"assessment_id": assessment_id, "thread_id": assessment_id, "mode": self.store.get(assessment_id)["mode"]}, "workflow") as observation:
-            observation.step("load_checkpoint_and_execute", {"thread_id": assessment_id})
-            self._execute_graph(assessment_id)
-            record = self.store.get(assessment_id)
-            observation.status = {"ready_for_review":"paused", "needs_configuration":"blocked"}.get(record["status"], record["status"])
-            observation.finish({"status": record["status"], "stage": record["stage"], "error": record["error"], "latest_extraction_id":record["latest_extraction_id"],"latest_coverage_id":record["latest_coverage_id"],"result":record["result"]})
+        """Run the graph, close the run's trace, then publish the outcome and free the runtime, in that order:
+        anyone who sees the new status (paused for review, completed, failed) also sees a closed trace."""
+        outcome = {"status": "failed", "error": "The run stopped before it recorded its outcome."}
+        try:
+            with span(self.store.evidence, assessment_id, "workflow_execution", {"assessment_id": assessment_id, "thread_id": assessment_id, "mode": self.store.get(assessment_id)["mode"]}, "workflow") as observation:
+                observation.step("load_checkpoint_and_execute", {"thread_id": assessment_id})
+                outcome = self._execute_graph(assessment_id)
+                record = {**self.store.get(assessment_id), **outcome}
+                observation.status = {"ready_for_review":"paused", "needs_configuration":"blocked"}.get(record["status"], record["status"])
+                observation.finish({"status": record["status"], "stage": record["stage"], "error": record["error"], "latest_extraction_id":record["latest_extraction_id"],"latest_coverage_id":record["latest_coverage_id"],"result":record["result"]})
+        except Exception:
+            logger.exception("Recording the run failed: %s", assessment_id)
+        finally:
+            try:
+                self.store.update(assessment_id, **outcome)
+            finally:
+                with self.lock:
+                    self.active_id = None
 
     def _execute_graph(self, assessment_id):
+        """Run or resume the graph. Returns the assessment fields to publish; does not publish them."""
         try:
             config = {"configurable": {"thread_id": assessment_id}, "recursion_limit": 40}
             with open_graph(self.store, self.settings) as graph:
@@ -158,36 +171,25 @@ class Runtime:
                         round_number = snapshot.values["review_round"]
                         submission = next((r for r in self.store.reviews(assessment_id) if r["review_round"] == round_number), None)
                         if submission is None:
-                            self._publish_snapshot(assessment_id, snapshot)
-                            return
+                            return self._snapshot_outcome(snapshot)
                         graph_input = Command(resume=submission["payload"])
                     else:
                         graph_input = None
                 else:
-                    self._publish_snapshot(assessment_id, snapshot)
-                    return
+                    return self._snapshot_outcome(snapshot)
                 graph.invoke(graph_input, config)
-                self._publish_snapshot(assessment_id, graph.get_state(config))
+                return self._snapshot_outcome(graph.get_state(config))
         except ModelNotConfigured as error:
-            self.store.update(assessment_id, status="needs_configuration", error=str(error))
+            return {"status": "needs_configuration", "error": str(error)}
         except Exception as error:
             logger.exception("Assessment execution failed: %s", assessment_id)
-            self.store.update(assessment_id, status="failed", error=safe_error(error))
-        finally:
-            with self.lock:
-                self.active_id = None
+            return {"status": "failed", "error": safe_error(error)}
 
-    def _publish_snapshot(self, assessment_id, snapshot):
+    @staticmethod
+    def _snapshot_outcome(snapshot):
         pending = [i.value for task in snapshot.tasks for i in task.interrupts]
         if pending:
-            self.store.update(
-                assessment_id, status="ready_for_review", stage="human_review",
-                review_round=snapshot.values["review_round"], pending_review=pending[0], error=None,
-            )
-        elif not snapshot.next and snapshot.values.get("result"):
-            self.store.update(
-                assessment_id, status="completed", stage="calculate_and_report",
-                result=snapshot.values["result"], pending_review=None, error=None,
-            )
-        else:
-            self.store.update(assessment_id, status="interrupted", pending_review=None)
+            return {"status": "ready_for_review", "stage": "human_review", "review_round": snapshot.values["review_round"], "pending_review": pending[0], "error": None}
+        if not snapshot.next and snapshot.values.get("result"):
+            return {"status": "completed", "stage": "calculate_and_report", "result": snapshot.values["result"], "pending_review": None, "error": None}
+        return {"status": "interrupted", "pending_review": None}

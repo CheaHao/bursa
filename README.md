@@ -35,6 +35,22 @@ Docling uses the downloaded local layout/table models in `.cache/docling`. OCR i
 
 ## Screening a report, end to end
 
+The switch at the top right chooses how much is shown, and the browser remembers the choice.
+
+- **Consumer** (the default) is for checking a report and reading its result, in plain words. Each report is one page with the PDF beside it:
+  - **The answer at the top:** Passes, Fails or Not enough information. It shows the share of income from activities that are not allowed, against the 5% limit. Below it is **Open full report** (the printable dossier). While the report waits for you, the same place shows what is left to check, with **Finish and save result** and **Ask the AI to look again**.
+  - **Result:** how the share is worked out, which income counts as not allowed, what total income is made of, things to note, and what is still to check.
+  - **Check figures:** one card per audited figure, with its amount in ringgit, its page and what the AI says. **Agree**, **Change** (the amount, or how it counts, split by percent) or **Not used**, each with **Undo**. The parts of total income and the company's own Shariah figures are on the same tab.
+  - **Questions:** the AI's open questions, rules to confirm, and checks to explain.
+  - **Find in report:** search by word or number; a result is highlighted in the PDF.
+- **Admin** shows everything, as the steps below describe:
+  - the Overview, Pages, Search, Model review, Investigation, Review & result, Timeline & cost and Trace views;
+  - the extraction details and the JSON dossier;
+  - frozen versions with replay, and the decision history;
+  - ledger revisions, evidence IDs and hashes, and selecting a source region on the PDF.
+
+Both modes record the same decisions through the same API, so you can switch at any time. Nothing is removed, only kept to Admin. The steps below use the Admin names.
+
 1. **Upload** an English digital PDF with the company name and financial year end, then select **Extract and review report**. The original file and its SHA-256 are kept unchanged.
 2. **Extraction** reads every page twice: pdfplumber for the text layer and exact positions, then Docling for layout and tables. Pages that cannot be read fully are flagged in **Pages**. **Search** finds a figure or note; selecting a match highlights it in the PDF.
 3. **Model review** (coverage): Haiku reviews every extracted text unit in bounded batches and labels it relevant, context, uncertain or unrelated, building a map of sections and notes. Without an API key, the assessment stops here at **needs configuration**. Set the key in `.env`, restart the backend and select **Resume workflow**.

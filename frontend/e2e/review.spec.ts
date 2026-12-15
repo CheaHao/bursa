@@ -14,37 +14,77 @@ test('review in the browser, accept, freeze, replay, timeline and dossier', asyn
   expect(seeded).toBeTruthy()
   const base = `/api/assessments/${seeded.id}`
 
-  // Most decisions go through the API (the same ones as tests/test_review.py); two are made by clicking.
+  // Most decisions go through the API (the same ones as tests/test_review.py); the rest are made by clicking on the Consumer page.
   const ledger = await (await request.get(`${base}/ledger`)).json()
   const decided = await request.post(`${base}/ledger`, { data: { based_on_revision: ledger.revision, decisions: [
-    ...[1, 2, 3, 4, 6].map(i => d(`fact:F${i}`, 'accept')), d('treatment:F2', 'accept'), d('treatment:F3', 'accept', 'Associate manages malls (page 2).'),
-    d('treatment:F4', 'correct', '40% of rent is from cinema tenants (lease schedule supplied by the company).', { allocations: split(['SC-BI-RENT-CINEMA-TENANT', '0.4'], ['SC-BI-PERMISSIBLE', '0.6']) }),
+    ...[1, 2, 3, 6].map(i => d(`fact:F${i}`, 'accept')), d('treatment:F2', 'accept'), d('treatment:F3', 'accept', 'Associate manages malls (page 2).'),
     d('treatment:F6', 'correct', 'The quoted shares are not Shariah-compliant.', { allocations: split(['SC-BI-NONCOMPLIANT-INVESTMENT', '1']) }),
-    d('policy:SC-BI-RENT-CINEMA-TENANT', 'applies', 'Applies to this FY2025 report.'),
     d('question:Q1', 'close', 'Company confirmed RM800k of the rent is from cinema tenants.')] } })
   expect(decided.ok()).toBeTruthy()
 
   await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Consumer', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: new RegExp(ISSUER) }).first().click()
+  // Consumer: the answer at the top, then tabs; no list of technical views.
+  await expect(page.locator('.view-link')).toHaveCount(0)
+  await expect(page.getByRole('tab')).toHaveText(['Result', /Check figures/, /Questions/, 'Find in report'])
+  await expect(page.getByRole('heading', { name: 'Your check is needed' })).toBeVisible()
   await page.getByRole('button', { name: 'Hide PDF' }).click()
-  await page.locator('.view-link', { hasText: 'Review & result' }).click()
-  await expect(page.getByText('Still needed (3)')).toBeVisible()     // F5, Q2, and other income (F1), whose breakdown waits for F5
+  await page.screenshot({ path: 'test-results/review/m6-consumer-check-needed.png', fullPage: true })
 
-  // Accept the interest figure and its treatment, then answer the open question.
-  await page.locator('tr', { hasText: 'Interest income from conventional deposits' }).getByRole('button', { name: 'Accept as proposed' }).click()
-  await expect(page.getByText('Still needed (1)')).toBeVisible()     // with F5 accepted, other income is assessed through its breakdown
-  const question = page.locator('li', { hasText: 'Question Q2' })
-  await question.getByRole('button', { name: 'Answer and close' }).click()
+  // Rental income: keep the figure, split it 40% cinema-tenant rent and 60% allowed (percent in, exact shares out).
+  await page.getByRole('tab', { name: /Check figures/ }).click()
+  const rent = page.getByRole('article', { name: 'Rental income' })
+  await rent.getByRole('button', { name: 'Change' }).click()
+  await rent.getByLabel('Type of income').first().selectOption('SC-BI-RENT-CINEMA-TENANT')
+  await rent.getByLabel('Percent of the figure').first().fill('40')
+  await rent.getByRole('button', { name: 'Add a part' }).click()
+  await expect(rent.getByLabel('Percent of the figure').nth(1)).toHaveValue('60')
+  await rent.getByLabel('Why you changed it').fill('40% of rent is from cinema tenants (lease schedule supplied by the company).')
+  await rent.getByRole('button', { name: 'Save change' }).click()
+  await expect(rent.getByText('40% of it: Partly not allowed: Rent from cinema tenants (landlord), 65% of it counts')).toBeVisible()
+  await expect(rent.getByText('60% of it: Allowed income')).toBeVisible()
+  // Interest income: agree with the AI's figure and how it counts.
+  const interest = page.getByRole('article', { name: 'Interest income from conventional deposits' })
+  await interest.getByRole('button', { name: 'Agree' }).click()
+  await expect(interest.locator('.fig-pill')).toHaveText('Checked')
+  await page.screenshot({ path: 'test-results/review/m6-consumer-figures.png', fullPage: true })
+
+  // Questions: confirm the cinema-tenant rule applies, and answer the open question.
+  await page.getByRole('tab', { name: /Questions/ }).click()
+  const rule = page.getByRole('article').filter({ hasText: 'Does this rule apply to this report? Rent from cinema tenants' })
+  await rule.getByRole('button', { name: 'Yes, it applies' }).click()
+  await rule.getByLabel('Why it applies').fill('Applies to this FY2025 report.')
+  await rule.getByRole('button', { name: 'Save' }).click()
+  await expect(rule.getByText('Your answer: Yes. Applies to this FY2025 report.')).toBeVisible()
+  const question = page.getByRole('article').filter({ hasText: 'RM30k dividend' })
+  await question.getByRole('button', { name: 'Answer' }).click()
   await question.getByLabel('Your answer').fill('The quoted shares are not on the SC list.')
-  await question.getByRole('button', { name: 'Save decision' }).click()
+  await question.getByRole('button', { name: 'Save' }).click()
   await expect(question.getByText('Your answer: The quoted shares are not on the SC list.')).toBeVisible()
-  await expect(page.locator('.ledger-result').first()).toContainText('1.2762')
+  await expect(page.locator('.case-count')).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/review/m6-consumer-questions.png', fullPage: true })
 
-  // Accept the review: the workflow resumes and freezes version 1.
-  await page.locator('.view-link', { hasText: 'Overview' }).click()
-  await page.getByRole('button', { name: 'Accept and freeze the result' }).click()
-  await expect(page.getByRole('heading', { name: /Passes the business-income screen: 1.2762%/ })).toBeVisible({ timeout: 30000 })
-  await expect(page.getByText('Reviewed result, version 1')).toBeVisible()
+  // Nothing is left; finishing saves version 1 and the answer turns into the result.
+  await page.getByRole('tab', { name: 'Result' }).click()
+  await expect(page.getByText('Everything is checked. You can finish now.')).toBeVisible()
+  await expect(page.locator('.gauge')).toContainText('1.2762%')
+  await page.getByRole('button', { name: 'Finish and save result' }).click()
+  await expect(page.getByRole('heading', { name: 'Passes' })).toBeVisible({ timeout: 30000 })
+  await expect(page.getByText('1.2762% of the company’s income comes from activities that are not allowed. That is under the 5% limit.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open full report' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Download dossier (JSON)' })).toHaveCount(0)
+  await expect(page.getByText(/Ledger revision|Fingerprint|Frozen/)).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/review/m6-result-consumer.png', fullPage: true })
+
+  // Admin shows everything else; the choice is remembered after a reload.
+  await page.getByRole('button', { name: 'Admin', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Admin', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: new RegExp(ISSUER) }).first().click()
+  await expect(page.locator('.view-link')).toHaveText(['Overview', 'Pages', 'Search', /Model review/, 'Investigation', /Review & result/, 'Timeline & cost', 'Trace'])
+  await expect(page.getByText('Extracted items')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Download dossier (JSON)' })).toBeVisible()
   await page.screenshot({ path: 'test-results/review/m6-result.png', fullPage: true })
 
   // Replay version 1 without the model.

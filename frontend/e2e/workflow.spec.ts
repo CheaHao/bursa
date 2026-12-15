@@ -20,6 +20,12 @@ test('upload, mock investigation, another review round and completion', async ({
   await page.getByRole('button', { name: 'Accept mock review' }).click()
   await expect(page.getByRole('heading', { name: 'Insufficient evidence' })).toBeVisible()
   await expect(page.getByText('No business-income ratio has been calculated.')).toBeVisible()
+  // Consumer (the default) folds the activity list; Admin shows it open. Same records either way.
+  await expect(page.getByText('Mock complete; no ratio or compliance decision calculated.')).toBeHidden()
+  await page.getByText(/^Activity \(\d+ steps\)$/).click()
+  await expect(page.getByText('Mock complete; no ratio or compliance decision calculated.')).toBeVisible()
+  await page.getByRole('button', { name: 'Admin', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Timeline', exact: true })).toBeVisible()
   await expect(page.getByText('Mock complete; no ratio or compliance decision calculated.')).toBeVisible()
   await page.screenshot({ path: 'test-results/mock/m1-workflow.png', fullPage: true })
 })

@@ -93,11 +93,12 @@ export function PagesView({ assessmentId, data, selectedId, onSelect, onOpenPage
   return <section className="view">
     <h2>Pages</h2>
     <p className="lead">Each cell is a page of the PDF, coloured by how well it was read. Select one to open it and list what was extracted from it.</p>
+    <section className="panel"><h3>Page map</h3>
     <PageMap pages={extraction.pages} current={page} onOpen={n => { setPage(n); onOpenPage(n) }}/>
-    <p className="links"><a className="text-link" target="_blank" rel="noreferrer" href={`/api/assessments/${assessmentId}/extraction/text?run_id=${encodeURIComponent(extraction.id)}`}>Read the extracted text ↗</a><a className="text-link" target="_blank" rel="noreferrer" href={`/api/assessments/${assessmentId}/artifacts/${extraction.artifact_id}`}>Raw extraction JSON ↗</a></p>
-    <h3 className="sub-head">Extracted from page {page}</h3>
+    <p className="links"><a className="text-link" target="_blank" rel="noreferrer" href={`/api/assessments/${assessmentId}/extraction/text?run_id=${encodeURIComponent(extraction.id)}`}>Read the extracted text ↗</a><a className="text-link" target="_blank" rel="noreferrer" href={`/api/assessments/${assessmentId}/artifacts/${extraction.artifact_id}`}>Raw extraction JSON ↗</a></p></section>
+    <section className="panel"><h3>Extracted from page {page}</h3>
     <p className="hint">{items.length === 200 ? 'First 200 items.' : `${items.length} items.`}</p>
-    <EvidenceList items={items} selectedId={selectedId} onSelect={onSelect} empty="Nothing was extracted from this page."/>
+    <EvidenceList items={items} selectedId={selectedId} onSelect={onSelect} empty="Nothing was extracted from this page."/></section>
   </section>
 }
 
@@ -115,12 +116,12 @@ export function SearchView({ assessmentId, data, selectedId, onSelect }: { asses
   return <section className="view">
     <h2>Search the report</h2>
     <p className="lead">Find text or numbers. Selecting a result highlights it in the PDF, with its row and column labels in blue.</p>
-    {!extraction ? <p className="muted">Search is available after the report is extracted.</p> : <>
+    {!extraction ? <p className="muted">Search is available after the report is extracted.</p> : <section className="panel">
       <label>Search report<input autoFocus placeholder="Other income, Note 28, 2,000…" value={query} onChange={e => setQuery(e.target.value)}/></label>
       {error && <p className="error">{error}</p>}
       <p className="hint">{query.trim() ? `Top ${items.length} matches in the current extraction.` : 'Type a word, phrase or number.'}</p>
       {query.trim() && <EvidenceList items={items} selectedId={selectedId} onSelect={onSelect} empty="No matching evidence."/>}
-    </>}
+    </section>}
   </section>
 }
 
@@ -130,6 +131,7 @@ export function ReviewView({ data, onOpenEvidence }: { data: EvidenceData; onOpe
     <div className="panel-head"><h2>Model review</h2>{coverage?.run && <span className={`status ${coverage.run.status}`}>{coverage.run.status}</span>}</div>
     <p className="lead">Haiku labels every extracted item so the investigation knows where income is discussed. This is not a financial decision.</p>
     {!coverage?.run ? <p className="muted">Not started. It runs after extraction.</p> : <>
+      <section className="panel"><h3>Summary</h3>
       <dl className="facts">
         <div><dt>Reviewed</dt><dd>{coverage.reviewed_elements.toLocaleString()}</dd></div>
         {!!coverage.excluded_elements && <div><dt>Skipped</dt><dd>{coverage.excluded_elements.toLocaleString()}</dd></div>}
@@ -139,12 +141,12 @@ export function ReviewView({ data, onOpenEvidence }: { data: EvidenceData; onOpe
       </dl>
       {coverage.run.error && <p className="error">{coverage.run.error}</p>}
       <CoverageBar coverage={coverage}/>
-      <BatchStrip batches={coverage.batches}/>
-      <h3 className="sub-head">Results by item</h3>
-      <Ledger items={coverage.items} onOpen={onOpenEvidence}/>
-      <h3 className="sub-head">Document map</h3>
+      <BatchStrip batches={coverage.batches}/></section>
+      <section className="panel"><h3>Results by item</h3>
+      <Ledger items={coverage.items} onOpen={onOpenEvidence}/></section>
+      <section className="panel"><h3>Document map</h3>
       <p className="hint">{coverage.sections.length} sections found from headings and contents pages.</p>
-      <table className="map-table"><thead><tr><th>Section</th><th>Note</th><th>Scope</th></tr></thead><tbody>{coverage.sections.map(section => <tr key={section.evidence_id}><td><button className="text-button" onClick={() => onOpenEvidence(section.evidence_id)}>{section.title}</button></td><td>{section.note_number || '—'}</td><td>{section.scope}</td></tr>)}</tbody></table>
+      <table className="map-table"><thead><tr><th>Section</th><th>Note</th><th>Scope</th></tr></thead><tbody>{coverage.sections.map(section => <tr key={section.evidence_id}><td><button className="text-button" onClick={() => onOpenEvidence(section.evidence_id)}>{section.title}</button></td><td>{section.note_number || '—'}</td><td>{section.scope}</td></tr>)}</tbody></table></section>
     </>}
   </section>
 }

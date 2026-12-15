@@ -1,35 +1,39 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { request } from './api'
+import { SumTable, Tag, toneOf } from './cards'
 
-type Values = { amount: string; unit: string; currency: string; period: string; scope: string; component: string | null }
-type Review = { status: string; rationale?: string; revision?: number; values?: Partial<Values>; classification_id?: string }
-type LFact = { id: string; label: string; source_kind: string; company_label: string; role: string; value_evidence_id: string; value_page: number
+export type Values = { amount: string; unit: string; currency: string; period: string; scope: string; component: string | null }
+export type Review = { status: string; rationale?: string; revision?: number; values?: Partial<Values>; classification_id?: string }
+export type LFact = { id: string; label: string; source_kind: string; company_label: string; role: string; value_evidence_id: string; value_page: number
   proposed: Values; review: Review; reviewed: Values }
-type Alloc = { policy_id: string; share: string }
-type LTreatment = { fact_id: string; review: Review; allocations: Alloc[] | null
+export type Alloc = { policy_id: string; share: string }
+export type LTreatment = { fact_id: string; review: Review; allocations: Alloc[] | null
   proposal: { classification_id: string; policy_id: string; status: string; review_reason: string | null; rationale: string | null; evidence_ids: string[]; changed_by: string | null; original_policy_id: string | null } | null }
-type Open = { id: string; text: string; why?: string | null; fact_ids: string[]; components: string[]; status: 'open' | 'closed'; closed?: { rationale: string } }
-type Policy = { id: string; title: string; factor: string; requires_review: boolean; note?: string; rule?: string }
-type Item = { kind: string; id: string; text: string; amount?: string; fact_id?: string }
+export type Open = { id: string; text: string; why?: string | null; fact_ids: string[]; components: string[]; status: 'open' | 'closed'; closed?: { rationale: string } }
+export type Policy = { id: string; title: string; factor: string; requires_review: boolean; note?: string; rule?: string }
+export type Item = { kind: string; id: string; text: string; amount?: string; fact_id?: string }
 export type Result = {
   screening_result: 'passes_business_income_screen' | 'fails_business_income_screen' | 'insufficient_evidence'
   ratio_percent: string | null; settled_ratio_percent: string | null; ratio_percent_if_undecided_non_compliant: string | null
   numerator: string; denominator: string; currency: string | null; below_benchmark: boolean | null
-  numerator_items: { fact_id: string; label: string; policy_id: string; policy_title: string; share: string; factor: string; assessed: string }[]
+  numerator_items: { fact_id: string; label: string; policy_id: string; policy_title: string; share: string; factor: string; assessed: string; amount?: string; currency?: string; value_page?: number }[]
   denominator_components: Record<string, { status: 'mapped' | 'confirmed_absent' | 'missing'; fact_ids: string[]; amount: string | null; rationale?: string; waiting_for?: string[] }>
   blocking: Item[]; undecided: Item[]; warnings: string[]; explanation: string[]; scope_note: string
   coverage: { complete: boolean; status: string; unreviewed_elements: number; pages_not_fully_read: number[] }
+  disclosure_comparison?: { declared_fact_ids: string[]; declared: string; found: string; direction: 'matches' | 'company_declares_less' | 'company_declares_more' } | null
+  company_total_check?: { fact_id: string; stated: string; reviewed: string; matches: boolean } | null
 }
-type Calc = { version: number; trigger: string; ledger_revision: number; screening_result: Result['screening_result']; ratio_percent: string | null; result_sha256: string; created_at: string }
-type History = { id: number; subject: string; action: string; rationale: string; review_round: number; created_at: string }
-type Ledger = {
+export type Calc = { version: number; trigger: string; ledger_revision: number; screening_result: Result['screening_result']; ratio_percent: string | null; result_sha256: string; created_at: string }
+export type History = { id: number; subject: string; action: string; rationale: string; review_round: number; created_at: string }
+export type Ledger = {
   available: boolean; revision: number; editable: boolean; status: string; preview: Result; history: History[]; calculations: Calc[]
   latest_calculation: Calc | null; changed_since_latest: boolean; policy_choices: Policy[]; checks: Record<string, string>
   snapshot: { facts: LFact[]; treatments: LTreatment[]; policies: Record<string, Policy>; applicability: Record<string, { status: string; rationale?: string }>
-    questions: Open[]; contradictions: Open[]; acknowledgements: Record<string, { rationale: string }>; components_absent: Record<string, { rationale: string }> }
+    questions: Open[]; contradictions: Open[]; acknowledgements: Record<string, { rationale: string }>; components_absent: Record<string, { rationale: string }>
+    breakdowns?: { id: string; total_fact_id: string; component_fact_ids: string[] }[] }
 }
-type Decision = { subject: string; action: string; rationale?: string; values?: Partial<Values>; allocations?: Alloc[] }
+export type Decision = { subject: string; action: string; rationale?: string; values?: Partial<Values>; allocations?: Alloc[] }
 
 const OUTCOME: Record<string, string> = {
   passes_business_income_screen: 'Passes the business-income screen', fails_business_income_screen: 'Fails the business-income screen', insufficient_evidence: 'Insufficient evidence',
@@ -77,7 +81,7 @@ function Editor({ children, onCancel, onSave, busy, saveLabel = 'Save decision' 
 
 type Editing = { key: string; mode: 'fact' | 'treatment' | 'reject' | 'reason'; subject: string; action: string; label: string }
 
-export function LedgerView({ assessmentId, status, onOpenEvidence }: { assessmentId: string; status: string; onOpenEvidence: (id: string) => void }) {
+export function LedgerView({ assessmentId, status, admin, onOpenEvidence }: { assessmentId: string; status: string; admin: boolean; onOpenEvidence: (id: string) => void }) {
   const [ledger, setLedger] = useState<Ledger | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -154,39 +158,63 @@ export function LedgerView({ assessmentId, status, onOpenEvidence }: { assessmen
   </Editor>
   const shareTotal = allocations.reduce((sum, a) => sum + (Number(a.share) || 0), 0)
 
-  const factRow = (f: LFact) => {
+  const pill = (status: string) => status === 'rejected' ? 'unused' : ['accepted', 'corrected'].includes(status) ? 'done' : ''
+  /** One audited figure as a card: what it is and how much, then its treatment, then the decisions and buttons. */
+  const factCard = (f: LFact) => {
     const t = treatment(f.id)
     const corrected = f.review.status === 'corrected' ? Object.keys(f.review.values ?? {}) : []
     const inTotal = f.reviewed.component
     const tStatus = t?.review.status ?? 'unreviewed'
     const rowEdit = editing?.key.startsWith(`${f.id}:`)
-    return [<tr key={f.id} className={`ledger-row ${f.review.status}`}>
-      <td><b>{f.label}</b><br/><span className="hint">{f.id} · page {f.value_page} · {f.reviewed.period}, {f.reviewed.scope}</span><br/><button className="text-button small" onClick={() => onOpenEvidence(f.value_evidence_id)}>Show in PDF</button></td>
-      <td className="num">{num(f.reviewed.amount)}<br/><span className="hint">{UNIT[f.reviewed.unit] ?? f.reviewed.unit}{f.reviewed.currency !== 'MYR' ? ` ${f.reviewed.currency}` : ''}</span>
-        {corrected.includes('amount') && <><br/><span className="hint">was {num(f.proposed.amount)}</span></>}</td>
-      <td>{inTotal ? COMPONENT[inTotal] : <span className="muted">Not in total</span>}{corrected.includes('component') && <><br/><span className="hint">was {f.proposed.component ? COMPONENT[f.proposed.component] : 'not in total'}</span></>}</td>
-      <td>{t?.allocations ? t.allocations.map(a => <span key={a.policy_id} className={`inv-use ${Number(snap.policies[a.policy_id]?.factor ?? 0) === 0 ? 'inv-use-ok' : 'inv-use-bad'}`}>{policyTitle(a.policy_id)}{a.share !== '1' ? ` × ${a.share} of the figure` : ''}</span>)
-        : t?.proposal ? <span className="hint">Proposed: {policyTitle(t.proposal.policy_id)}{t.proposal.status === 'needs_review' ? ' (needs your decision)' : ''}{t.proposal.changed_by === 'second_check' && t.proposal.original_policy_id ? `, changed by the second check from ${policyTitle(t.proposal.original_policy_id)}` : ''}</span>
-        : <span className="muted">No proposal</span>}
-        {t?.proposal?.review_reason && !t.allocations && <><br/><span className="hint">{t.proposal.review_reason}</span></>}
-        {t?.proposal?.evidence_ids?.[0] && <><br/><button className="text-button small" onClick={() => onOpenEvidence(t.proposal!.evidence_ids[0])}>Why</button></>}</td>
-      <td className="num">{assessed(f.id) ? money(String(assessed(f.id)), f.reviewed.currency) : '—'}</td>
-      <td><span className={`ledger-state ${f.review.status}`}>Figure: {STATE[f.review.status]}</span><span className={`ledger-state ${tStatus}`}>Treatment: {STATE[tStatus] ?? tStatus}</span>
-        {(f.review.rationale || t?.review.rationale) && <span className="hint">{[f.review.rationale, t?.review.rationale].filter(Boolean).join(' · ')}</span>}</td>
-      <td>{canEdit && <div className="ledger-actions">
-        {(f.review.status === 'unreviewed' || (t?.proposal && tStatus === 'unreviewed')) && <button className="small-button" disabled={busy} onClick={() => void send([
+    const tone = toneOf(t?.allocations ? t.allocations.map(a => snap.policies[a.policy_id] ?? ledger.policy_choices.find(c => c.id === a.policy_id))
+      : t?.proposal ? [snap.policies[t.proposal.policy_id] ?? ledger.policy_choices.find(c => c.id === t.proposal!.policy_id)] : undefined)
+    const state = f.review.status === 'rejected' ? 'unused' : f.review.status === 'unreviewed' || (t?.proposal && ['unreviewed', 'outdated'].includes(tStatus)) ? 'todo' : 'done'
+    return <article key={f.id} className={`fig-card ${state}`} aria-label={f.label}>
+      <header className="fig-head">
+        <div className="fig-title"><h4>{f.label}</h4>
+          <p className="fig-meta"><span className="fig-id">{f.id}</span><span>Page {f.value_page}</span><span>{f.reviewed.period}, {f.reviewed.scope}</span>
+            <button className="text-button" onClick={() => onOpenEvidence(f.value_evidence_id)}>Show in PDF</button></p></div>
+        <span className={`fig-pill ${state === 'todo' ? '' : state}`}>{state === 'todo' ? 'Needs a decision' : state === 'unused' ? 'Rejected' : 'Decided'}</span>
+      </header>
+      <div className="fig-body">
+        <div>
+          <p className="fig-amount">{num(f.reviewed.amount)} <span className="fig-unit">{UNIT[f.reviewed.unit] ?? f.reviewed.unit}{f.reviewed.currency !== 'MYR' ? ` ${f.reviewed.currency}` : ''}</span></p>
+          {corrected.includes('amount') && <p className="fig-was">Haiku read {num(f.proposed.amount)}</p>}
+          <p className="fig-part">In group total income: <b>{inTotal ? COMPONENT[inTotal] : 'No'}</b>{corrected.includes('component') ? ` (was ${f.proposed.component ? COMPONENT[f.proposed.component] : 'not in total'})` : ''}</p>
+        </div>
+        <div className={`fig-verdict stacked ${tone}`}>
+          <span className="fig-verdict-label">{t?.allocations ? 'Treatment' : t?.proposal ? `Proposed treatment${t.proposal.status === 'needs_review' ? ' (needs your decision)' : ''}` : 'Treatment'}</span>
+          <div className="fig-verdict-text">
+            {t?.allocations ? t.allocations.map(a => <span key={a.policy_id} className="fig-count">{policyTitle(a.policy_id)}{a.share !== '1' ? ` × ${a.share} of the figure` : ''}<span className="fig-factor"> (factor {snap.policies[a.policy_id]?.factor ?? ledger.policy_choices.find(c => c.id === a.policy_id)?.factor ?? '?'})</span></span>)
+              : t?.proposal ? <span className="fig-count">{policyTitle(t.proposal.policy_id)}</span>
+              : <span className="fig-count">No proposal</span>}
+            {t?.proposal && t.allocations && !(t.allocations.length === 1 && t.allocations[0].policy_id === t.proposal.policy_id) && <span className="fig-verdict-sub">Proposed: {policyTitle(t.proposal.policy_id)}</span>}
+            {t?.proposal?.changed_by === 'second_check' && t.proposal.original_policy_id && <span className="fig-verdict-sub">Changed by the second check from {policyTitle(t.proposal.original_policy_id)}</span>}
+            {t?.proposal?.review_reason && !t.allocations && <span className="fig-verdict-sub">{t.proposal.review_reason}</span>}
+            <span className="fig-verdict-sub">Assessed non-compliant: {assessed(f.id) ? money(String(assessed(f.id)), f.reviewed.currency) : 'nothing counted yet'}</span>
+          </div>
+          {t?.proposal?.evidence_ids?.[0] && <button className="text-button" onClick={() => onOpenEvidence(t.proposal!.evidence_ids[0])}>Why Haiku proposed this</button>}
+        </div>
+        <dl className="fig-decisions">
+          <div><dt>Figure</dt><dd className={`ledger-state ${f.review.status}`}>{STATE[f.review.status]}</dd></div>
+          <div><dt>Treatment</dt><dd className={`ledger-state ${tStatus}`}>{STATE[tStatus] ?? tStatus}</dd></div>
+          {(f.review.rationale || t?.review.rationale) && <div className="wide"><dt>Your reason</dt><dd>{[f.review.rationale, t?.review.rationale].filter(Boolean).join(' · ')}</dd></div>}
+        </dl>
+      </div>
+      {canEdit && <footer className="fig-foot">
+        {(f.review.status === 'unreviewed' || (t?.proposal && tStatus === 'unreviewed')) && <button className="secondary small-button" disabled={busy} onClick={() => void send([
           ...(f.review.status === 'unreviewed' ? [{ subject: `fact:${f.id}`, action: 'accept' }] : []),
           ...(t?.proposal && ['unreviewed', 'outdated'].includes(tStatus) ? [{ subject: `treatment:${f.id}`, action: 'accept' }] : [])])}>Accept as proposed</button>}
         <button className="secondary small-button" onClick={() => open({ key: `${f.id}:fact`, mode: 'fact', subject: `fact:${f.id}`, action: 'correct', label: 'Why the figure is corrected' }, f)}>Correct figure</button>
         <button className="secondary small-button" onClick={() => open({ key: `${f.id}:treatment`, mode: 'treatment', subject: `treatment:${f.id}`, action: 'correct', label: 'Why this treatment' }, f, t)}>Set treatment</button>
-        {f.review.status !== 'rejected' && <button className="secondary small-button" onClick={() => open({ key: `${f.id}:reject`, mode: 'reason', subject: `fact:${f.id}`, action: 'reject', label: 'Why this figure is not used' })}>Reject</button>}
-        {f.review.status !== 'unreviewed' && <button className="text-button small" disabled={busy} onClick={() => void send([{ subject: `fact:${f.id}`, action: 'reopen' }])}>Undo figure decision</button>}
-        {t && tStatus !== 'unreviewed' && <button className="text-button small" disabled={busy} onClick={() => void send([{ subject: `treatment:${f.id}`, action: 'reopen' }])}>Undo treatment decision</button>}
-      </div>}</td>
-    </tr>,
-    rowEdit && <tr key={`${f.id}-edit`} className="ledger-edit-row"><td colSpan={7}>
-      {editing!.mode === 'reason' && reasonEditor(editing!.key)}
-      {editing!.mode === 'fact' && <Editor busy={busy} onCancel={() => setEditing(null)} onSave={save}>
+        <span className="fig-undo">
+          {f.review.status !== 'rejected' && <button className="text-button small" onClick={() => open({ key: `${f.id}:reject`, mode: 'reason', subject: `fact:${f.id}`, action: 'reject', label: 'Why this figure is not used' })}>Reject</button>}
+          {f.review.status !== 'unreviewed' && <button className="text-button small" disabled={busy} onClick={() => void send([{ subject: `fact:${f.id}`, action: 'reopen' }])}>Undo figure decision</button>}
+          {t && tStatus !== 'unreviewed' && <button className="text-button small" disabled={busy} onClick={() => void send([{ subject: `treatment:${f.id}`, action: 'reopen' }])}>Undo treatment decision</button>}
+        </span>
+      </footer>}
+      {rowEdit && editing!.mode === 'reason' && reasonEditor(editing!.key)}
+      {rowEdit && editing!.mode === 'fact' && <Editor busy={busy} onCancel={() => setEditing(null)} onSave={save}>
         <div className="ledger-fields">
           <label>Amount as printed<input value={values.amount ?? ''} onChange={e => setValues(v => ({ ...v, amount: e.target.value }))}/></label>
           <label>Unit<select value={values.unit} onChange={e => setValues(v => ({ ...v, unit: e.target.value }))}>{Object.entries(UNIT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -197,7 +225,7 @@ export function LedgerView({ assessmentId, status, onOpenEvidence }: { assessmen
         </div>
         <label>{editing!.label}<textarea value={rationale} onChange={e => setRationale(e.target.value)} maxLength={2000}/></label>
       </Editor>}
-      {editing!.mode === 'treatment' && <Editor busy={busy} onCancel={() => setEditing(null)} onSave={save}>
+      {rowEdit && editing!.mode === 'treatment' && <Editor busy={busy} onCancel={() => setEditing(null)} onSave={save}>
         <p className="hint">Split the figure into parts, one policy each. The shares must add up to exactly 1; use Permissible income for the permissible part.</p>
         {allocations.map((a, i) => <div key={i} className="ledger-alloc">
           <select value={a.policy_id} onChange={e => setAllocations(list => list.map((x, j) => j === i ? { ...x, policy_id: e.target.value } : x))}>
@@ -208,20 +236,25 @@ export function LedgerView({ assessmentId, status, onOpenEvidence }: { assessmen
         <p className="hint">Shares add up to {Number(shareTotal.toFixed(10))}. <button className="text-button small" onClick={() => setAllocations(list => [...list, { policy_id: 'SC-BI-PERMISSIBLE', share: String(Number((1 - shareTotal).toFixed(10))) }])}>Add a part</button></p>
         <label>{editing!.label}<textarea value={rationale} onChange={e => setRationale(e.target.value)} maxLength={2000} placeholder="e.g. 40% of rent is from cinema tenants, per the company's lease schedule"/></label>
       </Editor>}
-    </td></tr>]
+    </article>
   }
+  const factLabel = (id: string) => snap.facts.find(f => f.id === id)?.label ?? id
+  const partsKnown = Object.values(p.denominator_components).every(x => x.status !== 'missing')
 
   const decisionCount = needs.length
   return <section className="view ledger">
-    <div className="panel-head"><h2>Review &amp; result</h2><span className="hint">Ledger revision {ledger.revision}</span></div>
-    <p className="lead">Decide on each figure and its treatment. Every decision is kept with your reason; nothing Haiku proposed counts until you accept or correct it. The result is calculated from your decisions only, with exact decimals and no model.</p>
+    <div className="panel-head"><h2>Review &amp; result</h2>{admin && <span className="hint">Ledger revision {ledger.revision}</span>}</div>
+    <p className="lead">Decide on each figure and its treatment. Every decision is kept with your reason; nothing {admin ? 'Haiku' : 'the AI'} proposed counts until you accept or correct it. The result is calculated from your decisions only, with exact decimals and no {admin ? 'model' : 'AI'}.</p>
     {error && <p className="error" role="alert">{error}</p>}
 
+    {!ledger.latest_calculation && ledger.status === 'completed' && <section className="panel"><h3>No frozen result yet</h3>
+      <div className="extract-notice outdated"><strong>This review was accepted, but no result was frozen from it.</strong><span>This happens when the review was accepted by an older version of the app. Freeze the result from your current decisions.</span>
+        <button disabled={busy} onClick={() => void recalculate()}>Freeze the result</button></div></section>}
     {ledger.latest_calculation && <section className="panel"><h3>Frozen result, version {ledger.latest_calculation.version}</h3>
-      <p><b>{outcomeText(ledger.latest_calculation.screening_result)}</b>{ledger.latest_calculation.ratio_percent ? `: ${pct(ledger.latest_calculation.ratio_percent)}` : ''}. <span className="hint">Frozen {new Date(ledger.latest_calculation.created_at).toLocaleString()} from ledger revision {ledger.latest_calculation.ledger_revision}.</span></p>
+      <p><b>{outcomeText(ledger.latest_calculation.screening_result)}</b>{ledger.latest_calculation.ratio_percent ? `: ${pct(ledger.latest_calculation.ratio_percent)}` : ''}. <span className="hint">Frozen {new Date(ledger.latest_calculation.created_at).toLocaleString()}{admin ? ` from ledger revision ${ledger.latest_calculation.ledger_revision}` : ''}.</span></p>
       {ledger.changed_since_latest && <div className="extract-notice outdated"><strong>Your decisions have changed since this version.</strong><span>The frozen version stays as it was. Freeze a new version to include your changes.</span>
         {ledger.status === 'completed' && <button disabled={busy} onClick={() => void recalculate()}>Freeze a new version</button>}</div>}
-      <DossierLinks assessmentId={assessmentId} version={ledger.latest_calculation.version}/>
+      <DossierLinks assessmentId={assessmentId} version={ledger.latest_calculation.version} admin={admin}/>
     </section>}
 
     <section className="panel"><ResultCard result={p} title={ledger.status === 'completed' ? 'From your current decisions' : 'If you accept the review now'}/>
@@ -232,22 +265,25 @@ export function LedgerView({ assessmentId, status, onOpenEvidence }: { assessmen
     </section>
 
     <section className="panel"><h3>Group total income</h3><p className="hint">Revenue, other income and share of profit, from the audited accounts. Each part is mapped from a figure below, or confirmed as not shown in the report.</p>
-      <table className="map-table ledger-table"><thead><tr><th>Part</th><th className="num">Amount</th><th>From</th><th></th></tr></thead><tbody>
-        {Object.entries(p.denominator_components).map(([c, part]) => <tr key={c}>
-          <td>{COMPONENT[c]}</td><td className="num">{part.status === 'mapped' ? money(part.amount, p.currency) : part.status === 'confirmed_absent' ? money('0', p.currency) : '—'}</td>
-          <td>{part.status === 'mapped' ? part.fact_ids.map(id => snap.facts.find(f => f.id === id)?.label ?? id).join(' + ') : part.status === 'confirmed_absent' ? <>Not shown in the report: <span className="hint">{part.rationale}</span></> : part.waiting_for ? <span className="hint">Proposed: {part.waiting_for.map(id => snap.facts.find(f => f.id === id)?.label ?? id).join(' + ')} (decide below)</span> : <span className="inv-use inv-use-review">Missing</span>}</td>
-          <td>{canEdit && part.status === 'missing' && !part.waiting_for && <button className="secondary small-button" onClick={() => open({ key: `component:${c}`, mode: 'reason', subject: `component:${c}`, action: 'confirm_absent', label: `Why the report shows no ${COMPONENT[c].toLowerCase()}` })}>Confirm none</button>}
-            {canEdit && part.status === 'confirmed_absent' && <button className="text-button small" disabled={busy} onClick={() => void send([{ subject: `component:${c}`, action: 'reopen' }])}>Undo</button>}</td>
-        </tr>)}
-        <tr className="ledger-total"><td><b>Group total income</b></td><td className="num"><b>{money(p.denominator, p.currency)}</b></td><td colSpan={2}/></tr>
-      </tbody></table>
-      {Object.keys(COMPONENT).map(c => <div key={c}>{reasonEditor(`component:${c}`)}</div>)}
+      <SumTable label="Group total income" rows={Object.entries(p.denominator_components).map(([c, part]) => ({ key: c, name: COMPONENT[c],
+        source: part.status === 'mapped' ? `From ${part.fact_ids.map(factLabel).join(' + ')}` : part.status === 'confirmed_absent' ? `Not shown in the report: ${part.rationale ?? ''}`
+          : part.waiting_for ? `Proposed: ${part.waiting_for.map(factLabel).join(' + ')} (decide below)` : 'No figure is mapped to this part.',
+        amount: part.status === 'mapped' ? money(part.amount, p.currency) : part.status === 'confirmed_absent' ? money('0', p.currency)
+          : part.waiting_for ? <Tag tone="warn">Waiting for a decision</Tag> : <Tag tone="bad">Missing</Tag>,
+        action: !canEdit ? undefined : part.status === 'missing' && !part.waiting_for ? <button className="secondary small-button" onClick={() => open({ key: `component:${c}`, mode: 'reason', subject: `component:${c}`, action: 'confirm_absent', label: `Why the report shows no ${COMPONENT[c].toLowerCase()}` })}>Confirm none</button>
+          : part.status === 'confirmed_absent' ? <button className="text-button small" disabled={busy} onClick={() => void send([{ subject: `component:${c}`, action: 'reopen' }])}>Undo</button> : undefined,
+        edit: reasonEditor(`component:${c}`) || undefined, state: part.status === 'missing' && !part.waiting_for ? 'open' : undefined }))}
+        total={{ name: 'Group total income', amount: partsKnown ? money(p.denominator, p.currency) : <Tag tone="warn">Not complete</Tag>,
+          note: partsKnown ? undefined : `Mapped so far: ${money(p.denominator, p.currency)}. Every part needs a figure or a confirmation that the report shows none.` }}/>
     </section>
 
     <section className="panel"><h3>Figures and treatments</h3><p className="hint">Audited figures. A treatment says which policy applies to which share of the figure; assessed non-compliant income is amount × share × policy factor.</p>
-      <table className="map-table ledger-table"><thead><tr><th>Figure</th><th className="num">Amount</th><th>In total income</th><th>Treatment</th><th className="num">Assessed</th><th>Your decision</th><th></th></tr></thead>
-        <tbody>{facts.map(factRow)}</tbody>
-        <tfoot><tr className="ledger-total"><td colSpan={4}><b>Assessed non-compliant income</b></td><td className="num"><b>{money(p.numerator, p.currency)}</b></td><td colSpan={2}/></tr></tfoot></table>
+      <div className="fig-grid">{facts.map(factCard)}</div>
+      <h4 className="sub-head">Assessed non-compliant income</h4>
+      <SumTable label="Assessed non-compliant income" empty="None: no figure has a non-compliant treatment yet." rows={facts.filter(f => assessed(f.id)).map(f => ({ key: f.id, name: f.label,
+        source: `${f.id} · ${p.numerator_items.filter(i => i.fact_id === f.id).map(i => `${i.policy_title}${i.share !== '1' ? ` × ${i.share}` : ''} × factor ${i.factor}`).join('; ')}`,
+        amount: money(String(assessed(f.id)), f.reviewed.currency) }))}
+        total={{ name: 'Assessed non-compliant income', amount: money(p.numerator, p.currency) }}/>
     </section>
 
     {pendingPolicies.length > 0 && <section className="panel"><h3>Policies whose applicability you confirm</h3>
@@ -276,18 +312,23 @@ export function LedgerView({ assessmentId, status, onOpenEvidence }: { assessmen
       </ul></section>}
 
     {disclosed.length > 0 && <section className="panel"><h3>Company’s own Shariah disclosure</h3><p className="hint">A cross-check only: it can make the screen stricter, never looser. Used as recorded unless you reject or correct it.</p>
-      <table className="map-table ledger-table"><thead><tr><th>Line</th><th className="num">Amount</th><th>Company says</th><th>Your decision</th><th></th></tr></thead><tbody>
-        {disclosed.map(f => [<tr key={f.id}><td>{f.label}<br/><span className="hint">{f.id} · page {f.value_page}</span> <button className="text-button small" onClick={() => onOpenEvidence(f.value_evidence_id)}>Show in PDF</button></td>
-          <td className="num">{num(f.reviewed.amount)}<br/><span className="hint">{UNIT[f.reviewed.unit] ?? f.reviewed.unit}</span></td><td>{f.company_label.replaceAll('_', ' ')}</td>
-          <td><span className={`ledger-state ${f.review.status}`}>{STATE[f.review.status]}</span>{f.review.rationale && <span className="hint"> {f.review.rationale}</span>}</td>
-          <td>{canEdit && <span className="ledger-actions">{f.review.status === 'unreviewed'
-            ? <><button className="secondary small-button" disabled={busy} onClick={() => void send([{ subject: `fact:${f.id}`, action: 'accept' }])}>Accept</button>
-                <button className="secondary small-button" onClick={() => open({ key: `${f.id}:reject`, mode: 'reason', subject: `fact:${f.id}`, action: 'reject', label: 'Why this line is not used' })}>Reject</button></>
-            : <button className="text-button small" disabled={busy} onClick={() => void send([{ subject: `fact:${f.id}`, action: 'reopen' }])}>Undo</button>}</span>}</td></tr>,
-          editing?.key === `${f.id}:reject` && <tr key={`${f.id}-edit`} className="ledger-edit-row"><td colSpan={5}>{reasonEditor(`${f.id}:reject`)}</td></tr>])}
-      </tbody></table></section>}
+      <div className="fig-grid">{disclosed.map(f => <article key={f.id} className={`fig-card compact ${f.review.status === 'rejected' ? 'unused' : f.review.status === 'unreviewed' ? 'neutral' : 'done'}`} aria-label={f.label}>
+        <header className="fig-head">
+          <div className="fig-title"><h4>{f.label}</h4>
+            <p className="fig-meta"><span className="fig-id">{f.id}</span><span>Page {f.value_page}</span><span>Company says: {f.company_label.replaceAll('_', ' ')}</span>
+              <button className="text-button" onClick={() => onOpenEvidence(f.value_evidence_id)}>Show in PDF</button></p></div>
+          <span className={`fig-pill ${f.review.status === 'unreviewed' ? 'neutral' : pill(f.review.status)}`}>{STATE[f.review.status]}</span>
+        </header>
+        <div className="fig-body"><p><span className="fig-amount">{num(f.reviewed.amount)}</span> {UNIT[f.reviewed.unit] ?? f.reviewed.unit}</p>
+          {f.review.rationale && <p className="fig-yours"><b>Your reason:</b> {f.review.rationale}</p>}</div>
+        {canEdit && <footer className="fig-foot">{f.review.status === 'unreviewed'
+          ? <><button className="secondary small-button" disabled={busy} onClick={() => void send([{ subject: `fact:${f.id}`, action: 'accept' }])}>Accept</button>
+              <button className="secondary small-button" onClick={() => open({ key: `${f.id}:reject`, mode: 'reason', subject: `fact:${f.id}`, action: 'reject', label: 'Why this line is not used' })}>Reject</button></>
+          : <button className="text-button small fig-undo" disabled={busy} onClick={() => void send([{ subject: `fact:${f.id}`, action: 'reopen' }])}>Undo</button>}</footer>}
+        {reasonEditor(`${f.id}:reject`)}
+      </article>)}</div></section>}
 
-    {ledger.calculations.length > 0 && <section className="panel"><h3>Frozen versions</h3><p className="hint">Each version keeps the exact inputs it used and a fingerprint of its result. Replay recalculates it from those inputs, without the model, and checks that the result is identical.</p>
+    {admin && ledger.calculations.length > 0 && <section className="panel"><h3>Frozen versions</h3><p className="hint">Each version keeps the exact inputs it used and a fingerprint of its result. Replay recalculates it from those inputs, without the model, and checks that the result is identical.</p>
       <table className="map-table ledger-table"><thead><tr><th>Version</th><th>Result</th><th>From</th><th></th></tr></thead><tbody>
         {ledger.calculations.map(c => <tr key={c.version}><td>{c.version}<br/><span className="hint">{new Date(c.created_at).toLocaleString()}</span></td>
           <td>{outcomeText(c.screening_result)}{c.ratio_percent ? `, ${pct(c.ratio_percent)}` : ''}<br/><span className="hint" title={c.result_sha256}>Fingerprint {c.result_sha256.slice(0, 12)}…</span></td>
@@ -297,10 +338,10 @@ export function LedgerView({ assessmentId, status, onOpenEvidence }: { assessmen
             {replays[c.version] && <span className={`ledger-replay ${replays[c.version].matches ? 'ok' : 'bad'}`}>{replays[c.version].matches ? 'Identical result' : `Differs: ${replays[c.version].differences.join(', ') || 'stored inputs were changed'}`}</span>}</td></tr>)}
       </tbody></table></section>}
 
-    <details className="tech inv-details"><summary>Decision history ({ledger.history.length})</summary>
+    {admin && <details className="tech inv-details"><summary>Decision history ({ledger.history.length})</summary>
       {ledger.history.length === 0 ? <p className="muted">No decisions yet.</p> : <ol className="inv-plain">{ledger.history.map(h => <li key={h.id}>
         <span className="hint">#{h.id} · round {h.review_round} · {new Date(h.created_at).toLocaleString()}</span> <b>{h.action.replaceAll('_', ' ')}</b> {h.subject}{h.rationale && <>: {h.rationale}</>}</li>)}</ol>}
-    </details>
+    </details>}
   </section>
 }
 
@@ -309,10 +350,11 @@ export function dossierUrl(assessmentId: string, version: number, form: 'html' |
   return form === 'html' ? `/api/assessments/${assessmentId}/dossier.html?version=${version}` : `/api/assessments/${assessmentId}/dossier?version=${version}&download=true`
 }
 
-export function DossierLinks({ assessmentId, version }: { assessmentId: string; version: number }) {
+export function DossierLinks({ assessmentId, version, admin }: { assessmentId: string; version: number; admin: boolean }) {
   return <div className="dossier-links">
     <a className="button-link" href={dossierUrl(assessmentId, version, 'html')} target="_blank" rel="noreferrer">Open printable dossier</a>
-    <a className="button-link secondary" href={dossierUrl(assessmentId, version, 'json')} download>Download dossier (JSON)</a>
-    <span className="hint">The dossier lists every figure, decision and piece of evidence behind version {version}. The JSON file can be re-checked without this app's database.</span>
+    {admin && <a className="button-link secondary" href={dossierUrl(assessmentId, version, 'json')} download>Download dossier (JSON)</a>}
+    <span className="hint">{admin ? `The dossier lists every figure, decision and piece of evidence behind version ${version}. The JSON file can be re-checked without this app's database.`
+      : 'The dossier lists every figure, decision and piece of evidence behind this result, ready to print or save as PDF.'}</span>
   </div>
 }

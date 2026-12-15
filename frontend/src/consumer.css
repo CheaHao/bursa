@@ -1,0 +1,90 @@
+/* Consumer page: the answer first, then tabs. Same palette and scale as style.css; nothing under 12px.
+   The verdict is the one loud element; everything below it is quiet. */
+
+.case { max-width: 860px; }
+
+/* The answer */
+.verdict { border-radius: 4px; padding: 26px 28px 24px; border: 1px solid var(--line); background: #fff; border-top: 4px solid #9aa59e; }
+.verdict.pass { border-top-color: #2e7d4f; }
+.verdict.fail { border-top-color: #b8432f; }
+.verdict.unknown { border-top-color: #c0841a; }
+.verdict.check { border-top-color: #c9a63c; }
+.verdict.idle { border-top-color: var(--brand); }
+.verdict-word { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.01em; font-weight: 700; }
+.verdict.pass .verdict-word { color: #22603c; }
+.verdict.fail .verdict-word { color: #93391f; }
+.verdict.unknown .verdict-word { color: #6c5512; }
+.verdict-lead { margin: 6px 0 0; font-size: 16px; color: var(--ink-2); }
+.verdict > p { max-width: 68ch; }
+.verdict .extract-notice { margin-top: 14px; }
+.case-quote { padding: 2px 0 2px 14px; border-left: 3px solid var(--bad-line); color: var(--bad-ink); font-size: 14px; }
+.case-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 20px; }
+.case-actions .text-button { font-size: 14px; }
+
+/* Share against the 5% limit */
+.gauge { margin-top: 22px; }
+.gauge-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; }
+.gauge-label > span:first-child { font-weight: 600; }
+.gauge-label strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.gauge-track { position: relative; height: 14px; border-radius: 2px; background: #e6ebe3; overflow: hidden; }
+.gauge-fill { position: absolute; inset: 0 auto 0 0; background: var(--brand); border-radius: 2px 0 0 2px; }
+.verdict.fail .gauge-fill { background: #b8432f; }
+.gauge-range { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #c0841a 0 6px, #e7c27b 6px 12px); }
+.gauge-limit { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; background: var(--ink); }
+.gauge-scale { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+.gauge-scale span:nth-child(2) { color: var(--ink); font-weight: 600; }
+.gauge-scale span:last-child { text-align: right; }
+
+/* Tabs */
+.case-tabs { display: flex; gap: 4px; margin: 36px 0 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.case-tabs button { background: none; color: var(--ink-2); border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 10px 14px 9px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.case-tabs button:hover { background: none; color: var(--ink); }
+.case-tabs button.active { color: var(--brand); border-bottom-color: var(--brand); }
+.case-count { color: var(--warn-ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.case-panel { padding-top: 28px; }
+.case-panel h3 { margin: 44px 0 8px; font-size: 18px; }
+.case-panel > h3:first-child { margin-top: 0; }
+.case-panel h4 { margin: 34px 0 8px; font-size: 15px; }
+.case-intro { margin: 0 0 18px; color: var(--ink-2); max-width: 68ch; }
+
+/* Result tab */
+.case-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 18px 20px; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+.case-sum > div { display: grid; gap: 2px; }
+.case-sum > div span { font-size: 13px; color: var(--ink-3); }
+.case-sum > div strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.case-op { font-size: 22px; color: var(--ink-3); }
+.case-notes { margin: 0; padding-left: 20px; }
+.case-notes li { margin: 4px 0; }
+.case-todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.case-todo li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 2px 0 2px 14px; border-left: 3px solid #d9a520; }
+.case-todo li > div { display: grid; gap: 2px; }
+.case-todo li button { flex-shrink: 0; }
+.case-scope { margin-top: 40px; font-size: 14px; color: var(--ink-3); }
+
+/* Editors */
+.case-editor { margin-top: 14px; padding: 16px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; display: grid; gap: 12px; }
+.case-editor label { margin: 0; }
+.case-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.case-more summary { cursor: pointer; color: var(--brand); font-size: 14px; }
+.case-more .case-fields { margin-top: 8px; }
+.case-parts { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.case-parts legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.case-part { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.case-part select { flex: 1 1 280px; min-width: 0; }
+.case-percent { display: inline-flex; align-items: center; gap: 4px; }
+.case-percent input { width: 90px; text-align: right; }
+
+/* Find in the report */
+.case-find { margin-top: 26px; }
+.find-results { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.find-results button { width: 100%; display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; text-align: left; background: #fff; color: var(--ink); border: 1px solid var(--line); font-weight: 400; padding: 8px 12px; }
+.find-results button:hover { background: var(--brand-soft); }
+.find-results button.selected { border-color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); }
+.find-page { font-size: 13px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+  .verdict { padding: 18px 16px; }
+  .verdict-word { font-size: 24px; }
+  .case-todo li { flex-direction: column; align-items: stretch; }
+}
+.find-kind { color: var(--ink-3); font-weight: 600; }

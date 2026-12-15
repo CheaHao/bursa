@@ -1189,3 +1189,124 @@ Decided and built on 14 December 2026. Code: `backend/bursa/dossier.py`; screens
 
 - **Acceptance needs a real report through all six stages, accepted by a person.** On the user's data, Heineken waits for review at round 13. It was completed and exported only on a copy.
 - **Live evaluation on more reports costs money,** so it is not run without approval. That covers more representative public reports and adjudicating coverage, deferred from M3.
+
+### 13.7 Consumer and Admin views
+
+Added on 14 December 2026 at the user's request: showing everything to every user was messy.
+
+- A switch in the top bar chooses **Consumer** (the default) or **Admin**. The browser remembers the choice (`localStorage`). It changes only what is shown: the backend, the records and the API are the same in both, and every item stays visible in Admin.
+- **Consumer** shows:
+  - the views Overview, Search and Review & result, plus the PDF;
+  - on the Overview: the result with the printable dossier, the decision panel, the workflow steps, a progress bar while the report is being read, a plain notice if the AI review is not set up, and the activity list (folded);
+  - on Review & result: the result and what is still needed, group total income, the figures with their decisions and editors, policies awaiting confirmation, questions and checks, and the company disclosure lines.
+- **Admin only:**
+  - the views Pages, Model review, Investigation, Timeline & cost and Trace;
+  - the extraction and model review panels, technical details, and the "No API key" badge;
+  - the JSON dossier download;
+  - ledger revision numbers, frozen versions with fingerprints and replay, and the decision history;
+  - evidence IDs and hashes in the PDF pane.
+- If the current view is Admin-only, switching to Consumer goes to the Overview.
+- The browser suites check both modes:
+  - the views listed in each;
+  - the dossier JSON link only in Admin;
+  - no frozen versions table or ledger revisions in Consumer;
+  - the folded activity list;
+  - the choice surviving a reload.
+- The first version still listed views in Consumer and used the Admin wording; §13.8 replaces the Consumer side.
+
+### 13.8 Consumer page: the answer first, then tabs
+
+Changed on 14 December 2026. The user found the Consumer views still messy, the sentences hard to follow, and the layout in need of change. They chose a single page with tabs, and a consumer who checks the figures and decides. Admin is unchanged.
+
+- **One page per report** (`ConsumerCase.tsx`), with the PDF on the right. The rail lists the reports only, each with a plain status: Not started, Working…, Needs your check, Finished, Paused, Stopped. There is no list of views.
+- **The answer is always at the top:**
+  - **Finished:** Passes, Fails or Not enough information, in large type, with one plain sentence and a bar showing the share against the 5% limit, drawn on a 0–10% scale. Below it are the date saved and **Open full report**, the printable dossier.
+  - **Waiting for a check:** what is left, what the result would be if you finished now, **Finish and save result** (it accepts the review with the ledger revision on screen), and **Ask the AI to look again** with a note.
+  - **Other states:** a Start button, a progress bar with plain stage names, or a paused or stopped notice with **Try again**.
+- **Tabs:**
+  - **Result:** the sum (non-allowed income ÷ total income = share), the items in each, notes and a to-do list. Each to-do links to the tab where it is dealt with.
+  - **Check figures:** one card per audited figure. **Agree** records the figure and the AI's treatment together. **Change** edits the amount, or how the figure counts: percent of the figure per type of income. **Not used** needs a reason, and **Undo my answer** reopens both. The tab also holds the parts of total income and the company's own figures.
+  - **Questions:** questions, disagreements, rules to confirm and checks to explain.
+  - **Find in report:** page and text only. The same line found twice is shown once, and tables are shown as plain text.
+- **Same decisions, same rules.** Every button sends the same ledger decision as Admin; the backend still checks every rule. Saving a change also accepts the amount when it was left unchanged, because the reviewer has checked the card. Percents become shares by moving the decimal point on the string (40 → 0.4), so no rounding is added. Amounts are scaled to full ringgit, and totals are added the same exact way.
+- **Plain words.** Consumer avoids frozen, ledger, treatment, assessed, factor and denominator. A policy reads as "Not allowed: Conventional interest" or "Partly not allowed: Rent from cinema tenants (landlord), 65% of it counts". Text written by the AI (its reasons and questions) is shown as written.
+- **Kept to Admin:** IDs (F1, Q1), ledger revisions, fingerprints, replay, decision history, evidence kinds and extractors, and selecting a source region on the PDF.
+- **Fixed in both modes: a finished review with no saved result.** The user's backend accepted Heineken at round 13 while running code from before M5, so the assessment is completed with no calculation. Before, no button could save one. Consumer now offers **Save result**, and Admin's Review & result offers **Freeze the result**. Both call `/calculate`; no model is called.
+- **Tests:**
+  - The review suite now checks Consumer by clicking: it splits rental income 40% / 60% in the Change editor, agrees with a figure, confirms a rule, answers a question, finishes, and checks the 1.2762% pass. Admin, replay, timeline and dossier are checked as before.
+  - The evidence suite uploads through the plain form and searches while paused. It checks that the region-selection tools are absent in Consumer.
+
+### 13.9 A run's trace closes before its outcome is shown
+
+- **Found:** while re-running the backend suite, the timeline test failed repeatedly. The run showed `running` although the assessment already waited for review.
+- **Cause:** the runtime published the new status (ready for review, completed, failed) and freed itself inside the run. The run's `workflow_execution` trace was closed only after that. Anything that read the status in between saw a paused or finished assessment with a running run: a test, the timeline view, or a reviewer quick enough to accept at once.
+- **Fix:** `_execute_graph` now returns the outcome instead of publishing it. `_execute` closes the trace with that outcome, then publishes the status, then frees the runtime. If recording the trace fails, the outcome is still published and the runtime still freed. A run that dies before it has an outcome is published as failed.
+- **Checks:** 103 backend tests passed; the timeline test passed three more times in a row; all three browser suites passed.
+
+### 13.10 One layout for figure cards and sums, in both views
+
+- **Asked:** the cards and tables had no clear order of importance, in Consumer and Admin.
+- **What was wrong:**
+  - In a card, the amount, page, period and "Show in PDF" shared one line. Labels and values had the same weight. The buttons ran straight on from the text.
+  - The total income list showed "—" for parts not checked yet and "RM 0" as the total, which read as a real zero.
+  - Admin's figures table had seven columns. With the PDF open, its buttons were cut off and "Undo" wrapped one letter per line.
+- **The layout now** (`frontend/src/cards.tsx`, `cards.css`, used by both views). Each figure card reads top to bottom:
+  1. The name and its status, with the page, period and "Show in PDF" on a small line under the name.
+  2. The amount, in large type.
+  3. How it counts, in a tinted box with a coloured edge: red for not allowed, green for allowed, amber for partly. "See why" sits in the box.
+  4. Your reason.
+  5. The buttons, in a strip at the foot of the card. Undo is on the right.
+- **Admin:** the same card, with nothing removed. It keeps the ID, the page, period and scope, and both decision states (figure and treatment). It keeps the amount as printed with its unit and the old value, the part of total income, the assessed amount, and the factor of each policy and share. It also keeps the proposal when it differs, the second-check change, the AI's reason, and every button. The total under the figures is now its own short sum, one line per figure.
+- **Sums** (total income, non-allowed income, Admin's group total and assessed income) use a single table:
+  - Each part and where it comes from on the left, the amounts in one right-aligned column.
+  - The total under a heavy rule.
+  - A part not counted yet shows the AI's amount greyed out, with the label "Not checked yet" (Admin: "Waiting for a decision"), or "No figure found".
+  - An incomplete total says "Not known yet" (Admin: "Not complete") and gives the amount counted so far. It never shows a bare RM 0.
+  - When the PDF pane makes the view narrow, buttons move under the text.
+- **The company's own figures** and the Questions tab use the same card with fewer parts.
+- **Kept as tables:** Admin's version list, timeline, page and coverage tables. They are lists of records, read across.
+- **Checks:** TypeScript check and build passed. All three browser suites passed. Screenshots of both views, with and without the PDF open and with checked and unchecked figures, were taken on a copy of the Heineken data.
+
+### 13.11 Calmer pages: less fill, fewer rounded corners, more space
+
+- **Asked:** the Investigation page was packed, its sentences ran together, and the "Used as" column made every row very tall. Across the app there were too many coloured boxes and buttons and too many rounded corners. Pages should be more spacious.
+- **Investigation:**
+  - The page is now a column of sections separated by space and a hairline. There are no tinted or dashed boxes.
+  - Each figure is a full-width block. The name and amount are on one line; the period, page, source and "Show in PDF" are on a small line under it. What the figure is used as comes next, one line each. The second check's verdict and "Why" sit under each line. This replaces the 4-column table whose narrow "Used as" cells wrapped one word per line.
+  - Long model text (why Haiku stopped, the ratio explanation, Haiku's summary) is split into one sentence per line. The split is after ".", ":", "!" or "?" when the next sentence starts with a capital letter, a quote or a bracket. Haiku's summary repeats most of the stop reason, so it is folded away but kept in full.
+- **Across the app (Consumer and Admin):**
+  - Statuses are coloured text with a thin bar on the left, not filled rounded bubbles. This covers the top-bar status, the rail badges, the card statuses, the labels in the sums and the timeline states.
+  - Notices are a thin coloured line on the left with no fill. This covers warnings, extraction notices, the "how it counts" box, notes, the to-do list and the Investigation open items.
+  - The result banner and the review panel are white, with only a coloured top edge.
+  - In the cards, Agree and Accept as proposed are outlined. A screen keeps one filled button for its main action, such as Finish and save result or Accept and freeze the result.
+  - Corners are 4px on cards, panels, inputs and buttons, and 2px on small chips and bars. Fully rounded shapes are left only for the numbered workflow steps and the dots.
+  - More space: line height 1.6, wider pane padding, 40px between sections, 20px between cards, and more padding inside cards.
+- **Kept as they were:** the coloured segments of the timeline chart and the coverage bar. Their colours carry data.
+- **Checks:** TypeScript check and build passed; all three browser suites passed. Screenshots of every Admin view and every Consumer tab were taken on a copy of the Heineken data.
+
+### 13.12 One page system: sections as sheets, two type weights, one table style
+
+- **Asked:** sections were not clearly separate, even within one page. Bold and semibold were mixed. Cards should be simpler and clearer, and tables were not aligned.
+- **Sections:**
+  - A page is its title and intro on the grey background, then its sections. Each section is one white sheet with a title, with 20px of grey between sheets.
+  - Every section is now marked as a panel in the code:
+    - Pages: page map; extracted from page N.
+    - Search.
+    - Model review: summary, results by item, document map.
+    - The Investigation blocks.
+    - The Consumer tabs: how the result is worked out, non-allowed income, total income, things to note, still to check, figures to check, the company's own figures, questions, find.
+    - The folded technical details, and the Trace list and detail.
+- **Cards:** inside a sheet, figure cards are rows split by thin lines, with no box inside a box. The same applies to the sums, the result box and the "if you accept now" brief. An editor that opens under a row is the only framed box inside a sheet.
+- **Type:**
+  - Weight 400 for reading, 600 for titles, labels and figures, and 700 only for page titles and the large numbers (amounts, ratio, verdict).
+  - Sizes: 22 / 17 / 15 for page, section and item titles, 15 for body text, and 13 for small notes.
+  - `b` and `strong` are 600 everywhere.
+- **Tables:** one style for the Pages, Model review, Timeline and version tables:
+  - headings and cells share padding;
+  - the first column is flush with the section title;
+  - numbers are right-aligned under right-aligned headings, in tabular figures;
+  - one rule under the heading row and thin lines between rows.
+  - An old rule that fixed the 2nd and 3rd columns of every table to 90px is cancelled.
+- **Where:** `frontend/src/system.css`, loaded last so it settles ties with the older stylesheets.
+- **Checks:** TypeScript check and build passed; all three browser suites passed. Screenshots of every Admin view and Consumer tab were taken on a copy of the Heineken data.
+

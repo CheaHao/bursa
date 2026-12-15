@@ -7,10 +7,16 @@ import { CoverageBar } from './ReportOverview'
 import { InvestigationView, sessionText } from './InvestigationView'
 import { DossierLinks, LedgerBrief, LedgerView, outcomeText } from './LedgerView'
 import { TimelineView } from './TimelineView'
-import { ExtractionSummary, PagesView, ReviewView, SearchView, useEvidenceData } from './Views'
+import { ConsumerCase, PLAIN_STATUS, readable } from './ConsumerCase'
+import { ExtractionSummary, PagesView, ProgressBanner, ReviewView, SearchView, useEvidenceData } from './Views'
 import type { Evidence } from './evidence-types'
 
 type View = 'overview' | 'pages' | 'search' | 'review' | 'investigation' | 'ledger' | 'timeline' | 'trace'
+/** Consumer shows what is needed to reach and read a result; Admin shows everything (extraction, model work, traces, costs, hashes). */
+type Mode = 'consumer' | 'admin'
+const CONSUMER_VIEWS = new Set<View>(['overview', 'search', 'ledger'])
+const MODE_KEY = 'bursa.viewMode'
+function savedMode(): Mode { try { return localStorage.getItem(MODE_KEY) === 'admin' ? 'admin' : 'consumer' } catch { return 'consumer' } }
 
 type Assessment = {
   id: string; filename: string; sha256: string; status: string; stage: string; review_round: number;
@@ -40,6 +46,8 @@ export function App() {
   const [note, setNote] = useState('')
   const [health, setHealth] = useState<{ mode: string; model_calls_enabled: boolean } | null>(null)
   const [view, setView] = useState<View>('overview')
+  const [mode, setMode] = useState<Mode>(savedMode)
+  const admin = mode === 'admin'
   const [creating, setCreating] = useState(false)
   const [showPdf, setShowPdf] = useState(true)
   const [selected, setSelected] = useState<Evidence | null>(null)
@@ -95,6 +103,10 @@ export function App() {
   function openEvidence(id: string) {
     void request<{ element: Evidence }>(`/assessments/${currentId.current}/evidence/${encodeURIComponent(id)}`).then(r => selectEvidence(r.element)).catch(e => setError(e.message))
   }
+  function changeMode(next: Mode) {
+    setMode(next)
+    try { localStorage.setItem(MODE_KEY, next) } catch { /* the choice then lasts for this page only */ }
+  }
   function openPage(page: number) { setSelected(null); setContext([]); setGoTo(g => ({ page, seq: (g?.seq ?? 0) + 1 })) }
 
   async function upload(event: FormEvent<HTMLFormElement>) {
@@ -114,11 +126,11 @@ export function App() {
     finally { setBusy(false) }
   }
 
-  async function review(decision: 'accept' | 'investigate') {
-    if (!assessment) return
+  /** Send a review decision. Retrying the same decision reuses its request ID, so a lost response never records it twice.
+      Accepting an evidence review freezes the calculation from the ledger revision the reviewer saw (M5). */
+  async function review(decision: 'accept' | 'investigate', note: string, revision: number | null): Promise<boolean> {
+    if (!assessment) return false
     const previous = reviewAttempt.current
-    // Accepting an evidence review freezes the calculation from the ledger revision the reviewer saw (M5).
-    const revision = assessment.mode === 'evidence' && decision === 'accept' ? ledgerRevision : null
     const attempt = previous && previous.round === assessment.review_round && previous.decision === decision && previous.note === note && previous.ledgerRevision === revision
       ? previous : { round: assessment.review_round, decision, note, requestId: crypto.randomUUID(), ledgerRevision: revision }
     reviewAttempt.current = attempt
@@ -129,7 +141,8 @@ export function App() {
         body: JSON.stringify({ request_id: attempt.requestId, review_round: attempt.round, decision, note, ...(attempt.ledgerRevision != null ? { ledger_revision: attempt.ledgerRevision } : {}) }),
       })
       setAssessment(updated); setNote('')
-    } catch (e) { setError((e as Error).message) }
+      return true
+    } catch (e) { setError((e as Error).message); return false }
     finally { setBusy(false) }
   }
 
@@ -145,70 +158,93 @@ export function App() {
        ['investigation', 'Investigation', assessment?.pending_review?.investigation ? sessionText(assessment.pending_review.investigation.status) : null],
        ['ledger', 'Review & result', assessment?.status === 'ready_for_review' ? 'Decide' : assessment?.result?.calculation_version ? `v${assessment.result.calculation_version}` : null], ['timeline', 'Timeline & cost', null], ['trace', 'Trace', null]]
     : [['overview', 'Overview', assessment?.status === 'ready_for_review' ? 'Action' : null], ['timeline', 'Timeline & cost', null], ['trace', 'Trace', null]]
+  const shownViews = admin ? views : views.filter(([key]) => CONSUMER_VIEWS.has(key))
+  const current: View = shownViews.some(([key]) => key === view) ? view : 'overview'
   const canRun = !!assessment && ['uploaded', 'interrupted', 'failed', 'needs_configuration'].includes(assessment.status)
+  /** Consumer mode on an evidence report shows one page (answer, then tabs) instead of the view list. */
+  const consumerCase = !admin && evidenceMode
+  const statusText = (status: string) => admin ? label(status) : PLAIN_STATUS[status] ?? label(status)
 
-  const uploadForm = <section className="view narrow"><h2>New assessment</h2><p className="lead">Upload an English annual report as a digital PDF.</p>
+  const uploadForm = admin || mockMode ? <section className="view narrow"><h2>New assessment</h2><p className="lead">Upload an English annual report as a digital PDF.</p>
     <form onSubmit={upload}>
       <label>Company<input name="issuer" placeholder="Company name" required maxLength={200}/></label>
       <label>Financial year end<input name="fiscal_year_end" type="date" required/><span className="hint">The last day of the year the report covers, e.g. 31/12/2025. It is on the cover or in headings like “for the financial year ended…”.</span></label>
       <label>Financial report<input name="file" type="file" accept="application/pdf,.pdf" required/><span className="hint">PDF up to 50 MB. The original file is kept unchanged.</span></label>
       <button disabled={busy} type="submit">{busy ? 'Working…' : 'Create assessment'}</button>
     </form>
-    <p className="hint about">{mockMode ? 'This backend runs the preserved M1 mock workflow.' : <>Extraction and search run on this computer. Haiku reviews the report when an API key is set{health && !health.model_calls_enabled ? '; no key is configured' : ''}. Haiku then investigates income and proposes findings. You decide on each one, and the business-income ratio is calculated from your decisions only.</>}</p>
+    <p className="hint about">{mockMode ? 'This backend runs the preserved M1 mock workflow.' : !admin ? <>The report is read on this computer, then an AI model reviews it and proposes the income figures with their evidence. You decide on each one, and the business-income ratio is calculated from your decisions only.</> : <>Extraction and search run on this computer. Haiku reviews the report when an API key is set{health && !health.model_calls_enabled ? '; no key is configured' : ''}. Haiku then investigates income and proposes findings. You decide on each one, and the business-income ratio is calculated from your decisions only.</>}</p>
+  </section> : <section className="view narrow"><h2>Check a company’s annual report</h2><p className="lead">Find out whether the company passes the business income test: less than 5% of its income may come from activities that are not allowed, such as alcohol, gambling or conventional interest.</p>
+    <form onSubmit={upload}>
+      <label>Company name<input name="issuer" placeholder="For example: Heineken Malaysia Berhad" required maxLength={200}/></label>
+      <label>Last day of the financial year<input name="fiscal_year_end" type="date" required/><span className="hint">It is on the cover, or in a heading like “for the financial year ended 31 December 2025”.</span></label>
+      <label>Annual report (PDF)<input name="file" type="file" accept="application/pdf,.pdf" required/><span className="hint">The original PDF, up to 50 MB. Scanned images cannot be read.</span></label>
+      <button disabled={busy} type="submit">{busy ? 'Uploading…' : 'Upload report'}</button>
+    </form>
+    <p className="hint about">What happens next: the report is read on this computer, then the AI finds the income figures and suggests how each one counts. You check each figure. The result is worked out from your answers only.</p>
   </section>
+
+  const activity = events.length === 0 ? <p className="muted">Run the workflow to see its steps.</p> : <ol className="timeline">{events.map(event => <li key={event.id}><span className="dot"/><div><strong>{label(event.stage)}</strong><p>{event.message}</p><time>{new Date(event.created_at).toLocaleString()}</time></div></li>)}</ol>
 
   const overview = assessment && <section className="view">
     <p className="file-line">Report file: <strong>{assessment.filename}</strong></p>
     {assessment.error && <p className="error" role="alert">{assessment.error}</p>}
     {assessment.status === 'ready_for_review' && <section className="panel review"><p className="hint">Your decision is needed (round {assessment.review_round})</p><h2>{assessment.mode === 'mock' ? 'Review the workflow demonstration' : 'Review the investigation'}</h2><p>{assessment.pending_review?.message}</p>
       {assessment.mode === 'evidence' && <LedgerBrief assessmentId={assessment.id} status={assessment.status} onOpen={() => setView('ledger')} onRevision={setLedgerRevision}/>}
-      <p className="muted">{assessment.mode === 'mock' ? 'Accepting finishes this mock run.' : <>Check the proposals in <button className="text-button" onClick={() => setView('investigation')}>Investigation</button> and decide on each in <button className="text-button" onClick={() => setView('ledger')}>Review &amp; result</button>. Accepting freezes the calculation from your decisions; requesting another investigation sends your note to the investigator.</>} Acceptance concerns the business-income screen only, not overall Shariah compliance.</p><label>Review note<textarea value={note} onChange={e => setNote(e.target.value)} maxLength={4000} placeholder="Optional observations"/></label><div className="actions"><button className="secondary" disabled={busy} onClick={() => void review('investigate')}>Request another investigation</button><button disabled={busy} onClick={() => void review('accept')}>{assessment.mode === 'mock' ? 'Accept mock review' : 'Accept and freeze the result'}</button></div></section>}
+      <p className="muted">{assessment.mode === 'mock' ? 'Accepting finishes this mock run.' : !admin ? <>Decide on each proposed figure in <button className="text-button" onClick={() => setView('ledger')}>Review &amp; result</button>. Accepting freezes the result from your decisions; requesting another investigation sends your note back for another look.</> : <>Check the proposals in <button className="text-button" onClick={() => setView('investigation')}>Investigation</button> and decide on each in <button className="text-button" onClick={() => setView('ledger')}>Review &amp; result</button>. Accepting freezes the calculation from your decisions; requesting another investigation sends your note to the investigator.</>} Acceptance concerns the business-income screen only, not overall Shariah compliance.</p><label>Review note<textarea value={note} onChange={e => setNote(e.target.value)} maxLength={4000} placeholder="Optional observations"/></label><div className="actions"><button className="secondary" disabled={busy} onClick={() => void review('investigate', note, null)}>Request another investigation</button><button disabled={busy} onClick={() => void review('accept', note, assessment.mode === 'evidence' ? ledgerRevision : null)}>{assessment.mode === 'mock' ? 'Accept mock review' : 'Accept and freeze the result'}</button></div></section>}
     {assessment.result && (assessment.result.mode === 'mock' || !assessment.result.calculation_version
       ? <section className="panel result"><p className="hint">{assessment.mode === 'mock' ? 'Mock run complete' : 'Run complete'}</p><h2>Insufficient evidence</h2><p>{assessment.result.message}</p><p className="muted">No business-income ratio has been calculated.</p></section>
-      : <section className={`panel result ${assessment.result.screening_result}`}><p className="hint">Reviewed result, version {assessment.result.calculation_version}</p><h2>{outcomeText(assessment.result.screening_result)}{assessment.result.ratio_percent ? `: ${Number(assessment.result.ratio_percent).toLocaleString('en-MY', { maximumFractionDigits: 4 })}%` : ''}</h2><p>{assessment.result.message}</p><p className="muted">{assessment.result.scope_note} <button className="text-button" onClick={() => setView('ledger')}>Open Review &amp; result</button></p><DossierLinks assessmentId={assessment.id} version={assessment.result.calculation_version}/></section>)}
+      : <section className={`panel result ${assessment.result.screening_result}`}><p className="hint">Reviewed result, version {assessment.result.calculation_version}</p><h2>{outcomeText(assessment.result.screening_result)}{assessment.result.ratio_percent ? `: ${Number(assessment.result.ratio_percent).toLocaleString('en-MY', { maximumFractionDigits: 4 })}%` : ''}</h2><p>{assessment.result.message}</p><p className="muted">{assessment.result.scope_note} <button className="text-button" onClick={() => setView('ledger')}>Open Review &amp; result</button></p><DossierLinks assessmentId={assessment.id} version={assessment.result.calculation_version} admin={admin}/></section>)}
     <section className="panel"><h3>Workflow</h3>
       <ol className="stepper" aria-label="Workflow stages">{stages.map(([key, title], index) => <li key={key} className={index === currentStage ? 'current' : index < currentStage ? 'past' : ''} aria-current={index === currentStage ? 'step' : undefined}><span aria-hidden="true">{index < currentStage ? '✓' : index + 1}</span>{title}</li>)}</ol>
     </section>
-    {evidenceMode && <ExtractionSummary assessmentId={assessment.id} data={data} status={assessment.status} onReextracted={() => { setSelected(null); setContext([]); setAssessment(a => a ? { ...a, status: 'running' } : a) }}/>}
-    {evidenceMode && data.coverage?.run && <section className="panel"><div className="panel-head"><h3>Model review</h3><button className="text-button" onClick={() => setView('review')}>Open model review</button></div><CoverageBar coverage={data.coverage}/></section>}
-    <section className="panel"><h3>Timeline</h3>{events.length === 0 ? <p className="muted">Run the workflow to see its steps.</p> : <ol className="timeline">{events.map(event => <li key={event.id}><span className="dot"/><div><strong>{label(event.stage)}</strong><p>{event.message}</p><time>{new Date(event.created_at).toLocaleString()}</time></div></li>)}</ol>}</section>
-    <details className="tech"><summary>Technical details</summary><dl className="metadata"><div><dt>Document version</dt><dd>{assessment.id} / v1</dd></div><div><dt>SHA-256</dt><dd>{assessment.sha256}</dd></div><div><dt>Persistent thread</dt><dd>{assessment.thread_id}</dd></div></dl></details>
+    {!admin && assessment.status === 'needs_configuration' && <div className="extract-notice outdated" role="status"><strong>Processing is paused: the AI review is not set up on this computer.</strong><span>The report has been read. Switch to Admin to see what is missing, then resume.</span></div>}
+    {evidenceMode && !admin && data.state?.progress && <section className="panel"><ProgressBanner progress={data.state.progress}/></section>}
+    {evidenceMode && admin && <ExtractionSummary assessmentId={assessment.id} data={data} status={assessment.status} onReextracted={() => { setSelected(null); setContext([]); setAssessment(a => a ? { ...a, status: 'running' } : a) }}/>}
+    {evidenceMode && admin && data.coverage?.run && <section className="panel"><div className="panel-head"><h3>Model review</h3><button className="text-button" onClick={() => setView('review')}>Open model review</button></div><CoverageBar coverage={data.coverage}/></section>}
+    {admin ? <section className="panel"><h3>Timeline</h3>{activity}</section>
+      : <details className="tech"><summary>Activity ({events.length} step{events.length === 1 ? '' : 's'})</summary>{activity}</details>}
+    {admin && <details className="tech"><summary>Technical details</summary><dl className="metadata"><div><dt>Document version</dt><dd>{assessment.id} / v1</dd></div><div><dt>SHA-256</dt><dd>{assessment.sha256}</dd></div><div><dt>Persistent thread</dt><dd>{assessment.thread_id}</dd></div></dl></details>}
   </section>
 
   return <div className={`app ${pdfVisible ? 'with-pdf' : ''}`}>
     <header className="topbar">
       <div className="brand"><span className="mark">B</span><strong>Bursa screening</strong></div>
-      {assessment && !creating ? <div className="topbar-title"><h1>{assessment.metadata.issuer}</h1><span className="hint">Year ended {assessment.metadata.fiscal_year_end}</span><span className={`status ${assessment.status}`}>{label(assessment.status)}</span></div> : <div className="topbar-title"/>}
+      {assessment && !creating ? <div className="topbar-title"><h1>{assessment.metadata.issuer}</h1><span className="hint">Year ended {assessment.metadata.fiscal_year_end}</span><span className={`status ${assessment.status}`}>{statusText(assessment.status)}</span></div> : <div className="topbar-title"/>}
       <div className="topbar-actions">
+        <div className="mode-toggle" role="group" aria-label="Level of detail" title="Consumer shows the result and your decisions. Admin also shows extraction, the model's work, traces, costs and technical records.">
+          <button className={mode === 'consumer' ? 'active' : ''} aria-pressed={mode === 'consumer'} onClick={() => changeMode('consumer')}>Consumer</button>
+          <button className={mode === 'admin' ? 'active' : ''} aria-pressed={mode === 'admin'} onClick={() => changeMode('admin')}>Admin</button>
+        </div>
         {mockMode && <span className="status">Mock workflow</span>}
-        {health && !health.model_calls_enabled && !mockMode && <span className="status needs_configuration" title="Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the backend.">No API key</span>}
+        {admin && health && !health.model_calls_enabled && !mockMode && <span className="status needs_configuration" title="Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the backend.">No API key</span>}
         {assessment && !creating && <a className="text-link" href={`/api/assessments/${assessment.id}/document`} target="_blank" rel="noreferrer">Original PDF ↗</a>}
         {assessment && !creating && evidenceMode && <button className="secondary small-button" aria-pressed={showPdf} onClick={() => setShowPdf(v => !v)}>{showPdf ? 'Hide PDF' : 'Show PDF'}</button>}
-        {canRun && !creating && <button className="small-button" disabled={busy} onClick={() => void start()}>{assessment!.status === 'uploaded' ? assessment!.mode === 'mock' ? 'Run mock workflow' : 'Extract and review report' : 'Resume workflow'}</button>}
+        {canRun && !creating && !consumerCase && <button className="small-button" disabled={busy} onClick={() => void start()}>{assessment!.status === 'uploaded' ? assessment!.mode === 'mock' ? 'Run mock workflow' : 'Extract and review report' : 'Resume workflow'}</button>}
       </div>
     </header>
     <nav className="rail" aria-label="Assessments and views">
-      <button className={`new-button ${creating || !assessment ? 'active' : ''}`} onClick={() => setCreating(true)}>+ New assessment</button>
-      <h2 className="rail-head">Assessments</h2>
-      {assessments.length === 0 ? <p className="hint">Uploaded reports appear here.</p> : <ul className="saved">{assessments.map(item => <li key={item.id}><button className={`assessment-link ${selectedId === item.id && !creating ? 'selected' : ''}`} onClick={() => select(item)}>{item.metadata.issuer}<span className="sub"><span>{item.metadata.fiscal_year_end}</span><span className={`state ${item.status}`}>{label(item.status)}</span></span></button></li>)}</ul>}
-      {assessment && !creating && <><h2 className="rail-head">Views</h2><ul className="views">{views.map(([key, title, badge]) => <li key={key}><button className={`view-link ${view === key ? 'active' : ''}`} aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{title}{badge && <span className={`badge ${badge === 'Action' ? 'action' : ''}`}>{badge}</span>}</button></li>)}</ul></>}
+      <button className={`new-button ${creating || !assessment ? 'active' : ''}`} onClick={() => setCreating(true)}>{admin ? '+ New assessment' : '+ New report'}</button>
+      <h2 className="rail-head">{admin ? 'Assessments' : 'Reports'}</h2>
+      {assessments.length === 0 ? <p className="hint">Uploaded reports appear here.</p> : <ul className="saved">{assessments.map(item => <li key={item.id}><button className={`assessment-link ${selectedId === item.id && !creating ? 'selected' : ''}`} onClick={() => select(item)}>{item.metadata.issuer}<span className="sub"><span>{item.metadata.fiscal_year_end}</span><span className={`state ${item.status}`}>{statusText(item.status)}</span></span></button></li>)}</ul>}
+      {assessment && !creating && !consumerCase && <><h2 className="rail-head">Views</h2><ul className="views">{shownViews.map(([key, title, badge]) => <li key={key}><button className={`view-link ${current === key ? 'active' : ''}`} aria-current={current === key ? 'page' : undefined} onClick={() => setView(key)}>{title}{badge && <span className={`badge ${badge === 'Action' ? 'action' : ''}`}>{badge}</span>}</button></li>)}</ul></>}
     </nav>
     <main className="pane">
       {error && <div className="error" role="alert">{error}</div>}
-      {creating || !assessment ? uploadForm : <>
-        {view === 'overview' && overview}
-        {view === 'pages' && <PagesView assessmentId={assessment.id} data={data} selectedId={selected?.id} onSelect={e => void selectEvidence(e)} onOpenPage={openPage}/>}
-        {view === 'search' && <SearchView assessmentId={assessment.id} data={data} selectedId={selected?.id} onSelect={e => void selectEvidence(e)}/>}
-        {view === 'review' && <ReviewView data={data} onOpenEvidence={openEvidence}/>}
-        {view === 'ledger' && <LedgerView key={`ledger-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenEvidence={openEvidence}/>}
-        {view === 'investigation' && <InvestigationView key={`inv-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenEvidence={openEvidence}/>}
-        {view === 'timeline' && <TimelineView key={`timeline-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenTrace={() => setView('trace')}/>}
-        {view === 'trace' && <TraceInspector key={`traces-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenPage={evidenceMode ? openPage : undefined}/>}
+      {creating || !assessment ? uploadForm : consumerCase ? <ConsumerCase key={assessment.id} assessment={assessment} progress={data.state?.progress ?? null} hasExtraction={!!data.extraction}
+          busy={busy} onStart={() => void start()} onDecide={review} onOpenEvidence={openEvidence} onSelectEvidence={e => void selectEvidence(e)} selectedId={selected?.id}/> : <>
+        {current === 'overview' && overview}
+        {current === 'pages' && <PagesView assessmentId={assessment.id} data={data} selectedId={selected?.id} onSelect={e => void selectEvidence(e)} onOpenPage={openPage}/>}
+        {current === 'search' && <SearchView assessmentId={assessment.id} data={data} selectedId={selected?.id} onSelect={e => void selectEvidence(e)}/>}
+        {current === 'review' && <ReviewView data={data} onOpenEvidence={openEvidence}/>}
+        {current === 'ledger' && <LedgerView key={`ledger-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} admin={admin} onOpenEvidence={openEvidence}/>}
+        {current === 'investigation' && <InvestigationView key={`inv-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenEvidence={openEvidence}/>}
+        {current === 'timeline' && <TimelineView key={`timeline-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenTrace={() => setView('trace')}/>}
+        {current === 'trace' && <TraceInspector key={`traces-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenPage={evidenceMode ? openPage : undefined}/>}
       </>}
     </main>
     {pdfVisible && assessment && <aside className="pdf-pane" aria-label="Original PDF">
-      {selected && <div className="selected-evidence"><strong>{selected.text.slice(0, 400)}</strong>{selected.rationale && <p>Reviewer rationale: {selected.rationale}</p>}<details><summary>Evidence details</summary><dl className="metadata"><div><dt>Kind</dt><dd>{selected.kind}, from {selected.source}</dd></div><div><dt>Evidence ID</dt><dd>{selected.id}</dd></div><div><dt>Original SHA-256</dt><dd>{selected.document_sha256}</dd></div></dl></details></div>}
-      <PdfSourceViewer assessmentId={assessment.id} evidence={selected} context={context} canAnnotate={assessment.status !== 'running'} goTo={goTo} onSaved={element => void selectEvidence(element)}/>
+      {selected && <div className="selected-evidence"><strong>{admin ? selected.text.slice(0, 400) : readable(selected, 400).table ? `A table on page ${selected.page}: ${readable(selected, 300).text}` : readable(selected, 400).text}</strong>{selected.rationale && <p>Reviewer rationale: {selected.rationale}</p>}{admin && <details><summary>Evidence details</summary><dl className="metadata"><div><dt>Kind</dt><dd>{selected.kind}, from {selected.source}</dd></div><div><dt>Evidence ID</dt><dd>{selected.id}</dd></div><div><dt>Original SHA-256</dt><dd>{selected.document_sha256}</dd></div></dl></details>}</div>}
+      <PdfSourceViewer simple={!admin} assessmentId={assessment.id} evidence={selected} context={context} canAnnotate={assessment.status !== 'running'} goTo={goTo} onSaved={element => void selectEvidence(element)}/>
     </aside>}
   </div>
 }
