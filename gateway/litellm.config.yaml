@@ -1,0 +1,46 @@
+# LiteLLM gateway: every model call of the screening POC goes through it (design decisions §14).
+# Start it with .\scripts\start-gateway.ps1, which reads the project-root .env.
+# The backend chooses the model with BURSA_LLM_PROVIDER (haiku | ollama) and BURSA_OLLAMA_MODEL,
+# which must be one of the model_name values below.
+
+model_list:
+  # Haiku. The backend uses the Anthropic pass-through (/anthropic/v1/messages), which forwards its
+  # requests unchanged with ANTHROPIC_API_KEY from this process's environment; this entry serves
+  # /v1/messages and spend tracking.
+  - model_name: claude-haiku-5-5
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  # Local models on Ollama (pull them first: ollama pull qwen3.5:4b). The backend sends num_ctx
+  # (BURSA_OLLAMA_CONTEXT_TOKENS) and think: false with every request.
+  - model_name: qwen3.5:4b
+    litellm_params:
+      model: ollama_chat/qwen3.5:4b
+      api_base: os.environ/OLLAMA_API_BASE
+      keep_alive: 30m
+    model_info:
+      supports_function_calling: true
+  - model_name: gemma4:12b
+    litellm_params:
+      model: ollama_chat/gemma4:12b
+      api_base: os.environ/OLLAMA_API_BASE
+      keep_alive: 30m
+    model_info:
+      supports_function_calling: true
+  - model_name: qwen3.8:27b
+    litellm_params:
+      model: ollama_chat/qwen3.8:27b
+      api_base: os.environ/OLLAMA_API_BASE
+      keep_alive: 30m
+    model_info:
+      supports_function_calling: true
+
+litellm_settings:
+  # Ollama cannot force a tool call (tool_choice); drop such parameters instead of failing the request.
+  drop_params: true
+  # Local models on a laptop can take minutes per answer.
+  request_timeout: 1800
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

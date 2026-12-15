@@ -137,6 +137,13 @@ def complete_local(settings, repository, assessment_id, observation, request):
     usage = {"input_tokens": response.usage.prompt_tokens, "output_tokens": response.usage.completion_tokens} if response.usage else {}
     choice = response.choices[0]
     observation.step("model_response_received", {"response_artifact_id": response_id, "stop_reason": choice.finish_reason, "usage": usage, "model": response.model})
+    # The estimate is only an estimate (measured 0.9x-1.3x of Ollama's count). Ollama cuts a prompt that does not
+    # fit its context without saying so; an answer to a prompt larger than the limit is not used.
+    if usage.get("input_tokens", 0) > limit:
+        observation.finish({"response_artifact_id": response_id, "stop_reason": choice.finish_reason, "discarded": "prompt larger than the limit"}, **usage)
+        raise RequestTooLarge(f"Ollama counted {usage['input_tokens']} input tokens (estimated {estimate}); the local model's limit is {limit} "
+                              f"(BURSA_OLLAMA_CONTEXT_TOKENS={settings.bursa_ollama_context_tokens} minus {request['max_tokens']} kept for the answer). "
+                              "The answer was not used.")
     return choice, usage, response_id
 
 

@@ -271,6 +271,10 @@ def test_ollama_coverage_splits_a_cut_off_answer_and_an_oversized_request(tmp_pa
         fake_openai(monkeypatch, lambda request: chat("{", finish="length"))
         settings.bursa_ollama_context_tokens = 40960
         reviewer.review([{"unit_id": "u1", "evidence_id": "e1", "kind": "paragraph", "text": "Revenue"}])
+    # The estimate passed but Ollama counted more than fits (it would have cut the prompt): the answer is not used.
+    fake_openai(monkeypatch, lambda request: chat(json.dumps({"items": [], "sections": []}), prompt_tokens=40000))
+    with pytest.raises(llm.RequestTooLarge, match="counted 40000"):
+        reviewer.review([{"unit_id": "u1", "evidence_id": "e1", "kind": "paragraph", "text": "Revenue"}])
 
 
 def test_ollama_investigator_turn_sends_function_tools_and_reads_tool_calls(case, monkeypatch):
