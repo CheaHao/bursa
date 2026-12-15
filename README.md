@@ -2,7 +2,7 @@
 
 Local agentic proof of concept for business-income screening of Malaysian annual reports, with evidence traceability, documented reasoning and observability. It extracts a digital PDF with exact source positions, has Claude Haiku 5.5 review every part of the report and then investigate income, and lets a person decide on each proposed figure and treatment. The business-income ratio is then calculated from those decisions alone, with Decimal arithmetic, frozen as a numbered version, and exported as a dossier that can be re-checked without the app or a model. No deployment is included. A pass concerns the business-income screen only; it is not an overall Shariah classification.
 
-Selected stack: LangGraph, Claude Haiku 5.5 through the Anthropic SDK, SQLite FTS5, FastAPI, React/PDF.js and Docling. Node 4 contains an Agent/Tools investigation loop. English digital PDFs are the first implementation target.
+Selected stack: LangGraph, Claude Haiku 5.5 (or a local model on Ollama) through a LiteLLM gateway, SQLite FTS5, FastAPI, React/PDF.js and Docling. Node 4 contains an Agent/Tools investigation loop. English digital PDFs are the first implementation target.
 
 ## Run locally on Windows
 
@@ -15,21 +15,35 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -D
 .\scripts\download-docling-models.ps1
 ```
 
-Open two PowerShell terminals at the repository root:
+Open three PowerShell terminals at the repository root:
 
 ```powershell
-# Terminal 1: API and one background worker
+# Terminal 1: the LiteLLM gateway that every model call goes through (first run installs it into .cache\gateway)
+.\scripts\start-gateway.ps1
+```
+
+```powershell
+# Terminal 2: API and one background worker
 .\scripts\start-backend.ps1
 ```
 
 ```powershell
-# Terminal 2: web interface
+# Terminal 3: web interface
 .\scripts\start-frontend.ps1
 ```
 
 Open **http://127.0.0.1:5173**. The API is at http://127.0.0.1:8000, with interactive API documentation at `/docs`. Keep one backend process; multiple API workers sharing the same local files are unsupported. Stop servers with Ctrl+C. Do not enable Uvicorn reload while demonstrating restart recovery.
 
-The application defaults to **evidence mode**. Edit `.env` locally to configure `ANTHROPIC_API_KEY` for Haiku mapping/coverage; never put the key in the frontend or repository. Relative data paths resolve from the repository root when using the startup scripts. `data/`, `.cache/` and secrets are ignored by Git.
+The application defaults to **evidence mode**. Edit `.env` locally to configure `ANTHROPIC_API_KEY` for Haiku mapping/coverage, and `LITELLM_MASTER_KEY` (any value starting with `sk-`) for the gateway; never put keys in the frontend or repository. Relative data paths resolve from the repository root when using the startup scripts. `data/`, `.cache/` and secrets are ignored by Git.
+
+### Choosing the model: Haiku or a local model
+
+Every model call goes through the LiteLLM gateway (`gateway/litellm.config.yaml`). Choose the model in `.env`, then restart the backend:
+
+- `BURSA_LLM_PROVIDER=haiku` (the default): Claude Haiku 5.5, as before. The gateway forwards the requests unchanged through its Anthropic pass-through and holds `ANTHROPIC_API_KEY`.
+- `BURSA_LLM_PROVIDER=ollama`: a local model on [Ollama](https://ollama.com), with no API key and no charge. Start Ollama, pull the model (`ollama pull qwen3.5:4b`) and set `BURSA_OLLAMA_MODEL` to one of the models listed in the gateway config. `BURSA_OLLAMA_CONTEXT_TOKENS` (default 40960) is sent to Ollama with every request, because Ollama's own default is far smaller and cuts longer prompts without saying so.
+
+Admin shows the model in use at the top, and **Gateway offline** when the gateway does not answer. If the gateway or Ollama is not running, a run stops at **needs configuration** with what to start; start it and select **Resume workflow**. Each run records which model it used, so Timeline & cost shows Haiku calls with their estimated cost and local calls at US$0.
 
 Docling uses the downloaded local layout/table models in `.cache/docling`. OCR is deferred. If Docling cannot process the document, native-text fallback is retained with explicit warnings and partial page coverage. To test native extraction without model downloads, set `BURSA_EXTRACTION_BACKEND=native` in `.env` and restart. This explicitly selects a different extraction configuration, not a hidden model fallback.
 
@@ -97,6 +111,7 @@ The backend tests use scripted model substitutes or a fake HTTP transport and sp
 - a scripted investigation that follows a distant note;
 - the review ledger and the 5% threshold cases;
 - frozen calculations, replay, and the dossier and its offline check.
+- model calls through the gateway: Haiku's requests unchanged through the pass-through, and the local route's JSON answers, tool calls, size limits and errors.
 
 The pytest base directory is disposable test data, not application data.
 
@@ -119,6 +134,8 @@ Run the suites one at a time. Each starts its own servers with its own `data/e2e
 - **Policies:** paraphrased from SC publications (`sc-business-income-2026-12-11`), not SAC rulings. Some applicability questions cannot be settled by the system and are left to the reviewer: the cinema and food-and-beverage tenant treatments, and share dealing.
 - **Group total income:** always built from reviewed audited parts. A company-stated screening total is only a cross-check.
 - **Model quality:** measured on one real report end to end (Heineken Malaysia FY2025, 13 investigation rounds) and on the coverage of one more (Bank Islam, first 137 pages). The second check uses the same model family as the investigator. Coverage has not been adjudicated across representative reports.
+- **Local models:** the local option is for running without an API key. It has only been checked on the 8-page synthetic report. There, `qwen3.5:4b` covered all 38 elements, but its proposed figures cited evidence that does not exist and were refused. Its quality on real reports is not measured. On this laptop (RTX 3060, 6 GB) a coverage batch takes about 2 minutes and an investigator turn about 30 seconds. A request larger than the context window (`BURSA_OLLAMA_CONTEXT_TOKENS`) is refused rather than cut.
+- **Gateway log:** LiteLLM 1.113.5 logs "Unable to prepare pass-through success logging" for each Haiku token count. It is LiteLLM's own spend logging; the requests succeed.
 - **Cost figures:** estimates from recorded token usage at list prices; check actual billing in the Anthropic Console.
 - **Deployment:** a local, single-user application with one background worker and SQLite. There are no accounts, no access control and no deployment. Local hashes detect changed files, but this is not tamper-proof storage.
 - **Extraction issues:** design decisions §10.7 lists the known ones, such as near-duplicate lines and continuation headings.

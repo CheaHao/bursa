@@ -1310,3 +1310,55 @@ Changed on 14 December 2026. The user found the Consumer views still messy, the 
 - **Where:** `frontend/src/system.css`, loaded last so it settles ties with the older stylesheets.
 - **Checks:** TypeScript check and build passed; all three browser suites passed. Screenshots of every Admin view and Consumer tab were taken on a copy of the Heineken data.
 
+## 14. Model gateway and local models
+
+- **Asked (2026-12-15):** use a LiteLLM gateway, and be able to switch between Haiku as before and a self-hosted model on Ollama, without breaking anything.
+- **Decided with the user:**
+  - Haiku goes through the gateway too. There is one route for every model call, and the gateway must be running for any of them.
+  - The switch is `BURSA_LLM_PROVIDER=haiku|ollama` in `.env`, followed by a backend restart. Each run records which model it used.
+  - The default local model is `qwen3.5:4b`. It is installed and fits the laptop's 6 GB GPU.
+
+### 14.1 Two routes through one gateway
+
+| Model | App sends | Gateway route | Why |
+| --- | --- | --- | --- |
+| Haiku | Anthropic SDK, the same requests as before | `/anthropic/v1/messages` (pass-through, no translation) | Strict tools, token counting, `effort` and betas reach Anthropic unchanged. The 13 tuned Heineken rounds stay valid. |
+| Local | OpenAI SDK, chat completions | `/v1/chat/completions` → `ollama_chat/<model>` | LiteLLM's best-supported route to Ollama. JSON-schema answers are constrained by Ollama's output grammar, and tool calls are native. Anthropic-format requests to Ollama would be translated twice, with known stop-reason quirks. |
+
+- The app sends only the gateway's key (`LITELLM_MASTER_KEY`). `ANTHROPIC_API_KEY` stays in the gateway's environment. Both are read from the same `.env` by `scripts/start-gateway.ps1`.
+- The gateway runs from its own environment (`.cache/gateway`, LiteLLM 1.113.5 pinned). It is not one of the app's dependencies. `uv tool run` was tried first; Windows blocked its throwaway environment twice ("access denied" on a cache rename).
+- **Kept on purpose:**
+  - Class names (`HaikuReviewer`, `HaikuInvestigator`), which the tests patch.
+  - Trace names (`haiku_coverage_batch`, …), which earlier timelines group by. The timeline shows the actual model from each call's record.
+- **Same coverage fingerprint for Haiku:** a Haiku run computes the coverage fingerprint as before, so completed batches are reused. This was checked against the user's Heineken run without a model call.
+
+### 14.2 What the local route adds
+
+- **Context window:** `num_ctx` (`BURSA_OLLAMA_CONTEXT_TOKENS`, default 40,960) is sent with every request. Ollama's default is far smaller and cuts longer prompts without saying so. Investigator turns on Heineken used up to about 29k tokens. `ollama ps` confirmed 40,960. `think: false` turns off hidden reasoning.
+- **Size checks:**
+  - Ollama has no token-counting endpoint, so the size is estimated before sending (characters / 3). Measured against Ollama's own count, the estimate was 0.89× for coverage (dense JSON) and 1.3× for investigator turns.
+  - The estimate alone could let a prompt through that Ollama then cuts. So an answer whose real prompt count is over the limit is not used: coverage splits the batch; other calls fail with a message naming the setting.
+- **Exact IDs:** coverage answers are limited to the batch's own unit and evidence IDs (a JSON-schema `enum`). In the first live run, `qwen3.5:4b` dropped `#part1` from all 38 unit IDs, so the existing check rightly used none of them. With the list, 38 of 38 were reviewed.
+- **Prompt:** the coverage prompt's last line asks for a JSON object instead of the tool (`coverage-map-v3+json`). The investigator and second-check prompts are unchanged.
+- **Tool calls:** the investigator's 20 tools are sent as function tools with `tool_choice: required`; the gateway drops it when Ollama cannot honour it. Arguments that are not a JSON object reach `execute()` under a key no tool accepts, so they are refused with a reason rather than crashing. A call written as JSON text (LiteLLM's fallback) is read too.
+- **Cost and time:** local calls are recorded at US$0. Their token counts are recorded too.
+
+### 14.3 Failures stop at "needs configuration"
+
+- **What stops a run:** the gateway not answering, the gateway refusing the key (401), or the gateway reporting that it cannot reach Ollama. The run stops at **needs configuration** with what to start, and **Resume workflow** continues it once fixed. Checked live: with the gateway stopped, a run stopped at coverage with the start hint; after starting the gateway, Resume took the same assessment to review.
+- **What does not:** a timeout is not treated as a stopped gateway. Local models can be slow, so the gateway allows 1,800 seconds.
+- **Admin:** shows **Model: …** and **Gateway offline** from `/health`.
+
+### 14.4 Live checks (2026-12-16)
+
+On the 8-page synthetic report, with separate data folders; the user's data was not changed.
+
+| Run | Result |
+| --- | --- |
+| Local, `qwen3.5:4b` | Coverage 38 of 38 (after §14.2's ID list), about 2 minutes. Investigator turns about 30 s each. Its proposed figures cited evidence IDs that do not exist, so the existing checks refused them. US$0. |
+| Haiku through the gateway | Every request returned 200 (5 token counts, 5 messages). Coverage 38 of 38, about US$0.011. The investigator wrote the currency as "RM" instead of "MYR" and was refused. |
+| Haiku direct, pre-change code (comparison) | Same: "RM" refused on every proposal, about US$0.013. This is model behaviour on this report, not the gateway. Not addressed here. |
+
+- **Gateway log noise:** LiteLLM logs "Unable to prepare pass-through success logging" (KeyError `content`) for pass-through token counts. It is LiteLLM's own spend logging; the responses are unaffected.
+- **Not measured:** local-model quality on real reports. Expect it to be well below Haiku's. The checks that stop invented figures still apply (§11.2), as do the second check and human review.
+
