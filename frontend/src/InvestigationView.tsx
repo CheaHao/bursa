@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { request } from './api'
+import { useModelName } from './model'
 
 type Rec = { id: string; status: string; [key: string]: unknown }
 type Session = { id: string; round: number; status: string; paused_reason: string | null; turns: number; summary: string | null; instruction: string | null }
@@ -35,12 +36,12 @@ export const sessionText = (status?: string) => status ? SESSION_TEXT[status] ??
 
 const DISCLOSURE_PART: Record<string, string> = { total: 'its stated group total income', non_compliant: 'its declared non-compliant income' }
 const NEXT_STEP: Record<string, string> = {
-  running: 'Haiku is reading the report. This page updates as it works.',
-  ready_for_review: 'Haiku has finished. Check each figure against its page in the PDF, then accept or send it back with a note from the Overview page.',
-  needs_evidence: 'Haiku needs information the report does not contain. See “Still open” below; send it back with a note if you can supply it.',
-  paused_turn_limit: 'Haiku used all its turns before finishing. Review what it found, or send it back with a note to continue.',
-  paused_no_action: 'Haiku stopped without choosing an action. Send it back with a note to try again.',
-  paused_refused: 'Haiku kept making calls that were refused, so it was stopped. Review what it found, or send it back with a note.',
+  running: '{model} is reading the report. This page updates as it works.',
+  ready_for_review: '{model} has finished. Check each figure against its page in the PDF, then accept or send it back with a note from the Overview page.',
+  needs_evidence: '{model} needs information the report does not contain. See “Still open” below; send it back with a note if you can supply it.',
+  paused_turn_limit: '{model} used all its turns before finishing. Review what it found, or send it back with a note to continue.',
+  paused_no_action: '{model} stopped without choosing an action. Send it back with a note to try again.',
+  paused_refused: '{model} kept making calls that were refused, so it was stopped. Review what it found, or send it back with a note.',
 }
 const SOURCE: Record<string, string> = { financial_statements: 'Audited statement', notes: 'Audited note', other: 'Elsewhere in the report (not audited)' }
 const FROM: Record<string, string> = { company_shariah_disclosure: 'the company’s own Shariah disclosure', other: 'outside the audited accounts', not_recorded: 'a source that was not recorded' }
@@ -74,10 +75,11 @@ function UseTag({ use }: { use: Use }) {
 
 /** One proposal with the second check's verdict and, for a classification, the evidence it rests on. */
 function UseLine({ use, onOpen }: { use: Use; onOpen: (id: string) => void }) {
+  const model = useModelName()
   const check = use.second_check
   return <div className="inv-use-line">
     <UseTag use={use}/>
-    {use.changed_by === 'second_check' && <span className="inv-changed" title={use.original_rationale ? `Haiku’s original reason: ${use.original_rationale}` : undefined}>
+    {use.changed_by === 'second_check' && <span className="inv-changed" title={use.original_rationale ? `${model}’s original reason: ${use.original_rationale}` : undefined}>
       <b>Changed by the second check</b>, was: {use.original_policy_title}. {use.original_check?.reason}
     </span>}
     {check && <span className={`inv-check inv-check-${check.verdict}`}>
@@ -90,6 +92,7 @@ function UseLine({ use, onOpen }: { use: Use; onOpen: (id: string) => void }) {
 }
 
 export function InvestigationView({ assessmentId, status, onOpenEvidence }: { assessmentId: string; status: string; onOpenEvidence: (id: string) => void }) {
+  const model = useModelName()
   const [data, setData] = useState<InvestigationSummary | null>(null)
   const [error, setError] = useState('')
 
@@ -105,7 +108,7 @@ export function InvestigationView({ assessmentId, status, onOpenEvidence }: { as
   if (error) return <section className="view"><h2>Investigation</h2><p className="error">{error}</p></section>
   if (!data) return <section className="view"><h2>Investigation</h2><p className="muted">Loading…</p></section>
   const latest = data.latest
-  if (!latest) return <section className="view"><h2>Investigation</h2><p className="muted">Not started. Haiku investigates after it has reviewed the report.</p></section>
+  if (!latest) return <section className="view"><h2>Investigation</h2><p className="muted">Not started. {model} investigates after it has reviewed the report.</p></section>
 
   const r = (kind: string) => data.records[kind] ?? []
   data.figures ??= []
@@ -146,9 +149,9 @@ export function InvestigationView({ assessmentId, status, onOpenEvidence }: { as
 
   return <section className="view investigation">
     <div className="panel-head"><h2>Investigation</h2><span className={`status ${latest.status}`}>{sessionText(latest.status)}</span></div>
-    {NEXT_STEP[latest.status] && <p className="lead">{NEXT_STEP[latest.status]}</p>}
+    {NEXT_STEP[latest.status] && <p className="lead">{NEXT_STEP[latest.status].replace('{model}', model)}</p>}
 
-    {latest.paused_reason && <section className="inv-block"><h3>Why Haiku stopped</h3><Sentences text={latest.paused_reason}/></section>}
+    {latest.paused_reason && <section className="inv-block"><h3>Why {model} stopped</h3><Sentences text={latest.paused_reason}/></section>}
 
     {p && <section className="inv-block inv-ratio">
       <h3>{bounds ? 'Possible range of the ratio' : 'Provisional ratio'}</h3>
@@ -165,7 +168,7 @@ export function InvestigationView({ assessmentId, status, onOpenEvidence }: { as
           : `agreed with all ${sc.checked} proposals.`}</>
       : sc.status === 'failed' ? <>Did not run ({sc.error}). Proposals are unchanged.</> : <>Skipped: {sc.reason}</>}</p></section>}
 
-    {latest.summary && <details className="inv-block inv-summary"><summary>Haiku’s summary</summary><Sentences text={latest.summary}/></details>}
+    {latest.summary && <details className="inv-block inv-summary"><summary>{model}’s summary</summary><Sentences text={latest.summary}/></details>}
 
     <section className="inv-block">
       <h3>Figures used</h3>
@@ -200,7 +203,7 @@ export function InvestigationView({ assessmentId, status, onOpenEvidence }: { as
         {notCounted.map(n => <li key={n.id} className="inv-conflict"><b>“{n.label}” is left out of the ratio</b>
           <span className="hint">It comes from {FROM[n.source] ?? n.source}. Only audited figures count; the same amount should be taken from the audited statements or notes.</span></li>)}
         {nc && <li className="inv-conflict"><b>{nc.direction === 'company_declares_more'
-            ? 'The company declares more non-compliant income than Haiku found'
+            ? `The company declares more non-compliant income than ${model} found`
             : ncWaiting.length && Number(nc.difference_settled ?? nc.difference) <= 0
               ? 'The company may declare less non-compliant income, depending on a decision still open'
               : 'The company declares less non-compliant income than the audited figures show'}</b>
@@ -226,7 +229,7 @@ export function InvestigationView({ assessmentId, status, onOpenEvidence }: { as
       </ul>}
       {p && p.issues.length > 0 && p.ratio_percent != null && <><h4 className="inv-issues-head">Notes from the calculation</h4><ul className="inv-issues">{p.issues.map(i => <li key={i}>{i}</li>)}</ul></>}
     </section>
-    <details className="tech inv-details"><summary>How Haiku got there</summary>
+    <details className="tech inv-details"><summary>How {model} got there</summary>
       <p className="hint">Round {latest.round} · {latest.turns} model turns · {data.tool_calls.length} tool calls{refused ? `, ${refused} refused` : ''}{notRun ? `, ${notRun} not run (over 5 in a turn)` : ''} · policy set {data.policy_set}
         {latest.instruction && <><br/>Your note for this round: “{latest.instruction}”</>}
         {data.stale_records > 0 && <><br/>{data.stale_records} proposals from an older extraction are hidden.</>}</p>

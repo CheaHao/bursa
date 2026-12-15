@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { request } from './api'
+import { useModelName } from './model'
 import type { Coverage, Evidence, Extraction } from './evidence-types'
 import { BatchStrip, CoverageBar, Ledger, PageMap } from './ReportOverview'
 
@@ -127,9 +128,10 @@ export function SearchView({ assessmentId, data, selectedId, onSelect }: { asses
 
 export function ReviewView({ data, onOpenEvidence }: { data: EvidenceData; onOpenEvidence: (id: string) => void }) {
   const coverage = data.coverage
+  const model = useModelName()
   return <section className="view">
     <div className="panel-head"><h2>Model review</h2>{coverage?.run && <span className={`status ${coverage.run.status}`}>{coverage.run.status}</span>}</div>
-    <p className="lead">Haiku labels every extracted item so the investigation knows where income is discussed. This is not a financial decision.</p>
+    <p className="lead">{model} labels every extracted item so the investigation knows where income is discussed. This is not a financial decision.</p>
     {!coverage?.run ? <p className="muted">Not started. It runs after extraction.</p> : <>
       <section className="panel"><h3>Summary</h3>
       <dl className="facts">

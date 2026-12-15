@@ -10,6 +10,8 @@ import { TimelineView } from './TimelineView'
 import { ConsumerCase, PLAIN_STATUS, readable } from './ConsumerCase'
 import { ExtractionSummary, PagesView, ProgressBanner, ReviewView, SearchView, useEvidenceData } from './Views'
 import type { Evidence } from './evidence-types'
+import { ModelName, modelName } from './model'
+import type { Health } from './model'
 
 type View = 'overview' | 'pages' | 'search' | 'review' | 'investigation' | 'ledger' | 'timeline' | 'trace'
 /** Consumer shows what is needed to reach and read a result; Admin shows everything (extraction, model work, traces, costs, hashes). */
@@ -44,7 +46,7 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
-  const [health, setHealth] = useState<{ mode: string; model_calls_enabled: boolean } | null>(null)
+  const [health, setHealth] = useState<Health | null>(null)
   const [view, setView] = useState<View>('overview')
   const [mode, setMode] = useState<Mode>(savedMode)
   const admin = mode === 'admin'
@@ -59,7 +61,7 @@ export function App() {
   const currentId = useRef<string | null>(null)
   currentId.current = selectedId
 
-  useEffect(() => { void request<{mode:string;model_calls_enabled:boolean}>('/health').then(setHealth).catch(e => setError(e.message)) }, [])
+  useEffect(() => { void request<Health>('/health').then(setHealth).catch(e => setError(e.message)) }, [])
 
   useEffect(() => {
     let disposed = false
@@ -172,7 +174,7 @@ export function App() {
       <label>Financial report<input name="file" type="file" accept="application/pdf,.pdf" required/><span className="hint">PDF up to 50 MB. The original file is kept unchanged.</span></label>
       <button disabled={busy} type="submit">{busy ? 'Working…' : 'Create assessment'}</button>
     </form>
-    <p className="hint about">{mockMode ? 'This backend runs the preserved M1 mock workflow.' : !admin ? <>The report is read on this computer, then an AI model reviews it and proposes the income figures with their evidence. You decide on each one, and the business-income ratio is calculated from your decisions only.</> : <>Extraction and search run on this computer. Haiku reviews the report when an API key is set{health && !health.model_calls_enabled ? '; no key is configured' : ''}. Haiku then investigates income and proposes findings. You decide on each one, and the business-income ratio is calculated from your decisions only.</>}</p>
+    <p className="hint about">{mockMode ? 'This backend runs the preserved M1 mock workflow.' : !admin ? <>The report is read on this computer, then an AI model reviews it and proposes the income figures with their evidence. You decide on each one, and the business-income ratio is calculated from your decisions only.</> : <>Extraction and search run on this computer. {modelName(health)} reviews the report {health?.provider === 'ollama' ? 'on this computer, through the LiteLLM gateway' : 'through the LiteLLM gateway when an API key is set'}{health && !health.model_calls_enabled ? '; no key is configured' : ''}. {modelName(health)} then investigates income and proposes findings. You decide on each one, and the business-income ratio is calculated from your decisions only.</>}</p>
   </section> : <section className="view narrow"><h2>Check a company’s annual report</h2><p className="lead">Find out whether the company passes the business income test: less than 5% of its income may come from activities that are not allowed, such as alcohol, gambling or conventional interest.</p>
     <form onSubmit={upload}>
       <label>Company name<input name="issuer" placeholder="For example: Heineken Malaysia Berhad" required maxLength={200}/></label>
@@ -206,7 +208,7 @@ export function App() {
     {admin && <details className="tech"><summary>Technical details</summary><dl className="metadata"><div><dt>Document version</dt><dd>{assessment.id} / v1</dd></div><div><dt>SHA-256</dt><dd>{assessment.sha256}</dd></div><div><dt>Persistent thread</dt><dd>{assessment.thread_id}</dd></div></dl></details>}
   </section>
 
-  return <div className={`app ${pdfVisible ? 'with-pdf' : ''}`}>
+  return <ModelName.Provider value={modelName(health)}><div className={`app ${pdfVisible ? 'with-pdf' : ''}`}>
     <header className="topbar">
       <div className="brand"><span className="mark">B</span><strong>Bursa screening</strong></div>
       {assessment && !creating ? <div className="topbar-title"><h1>{assessment.metadata.issuer}</h1><span className="hint">Year ended {assessment.metadata.fiscal_year_end}</span><span className={`status ${assessment.status}`}>{statusText(assessment.status)}</span></div> : <div className="topbar-title"/>}
@@ -216,7 +218,9 @@ export function App() {
           <button className={mode === 'admin' ? 'active' : ''} aria-pressed={mode === 'admin'} onClick={() => changeMode('admin')}>Admin</button>
         </div>
         {mockMode && <span className="status">Mock workflow</span>}
-        {admin && health && !health.model_calls_enabled && !mockMode && <span className="status needs_configuration" title="Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the backend.">No API key</span>}
+        {admin && health && !mockMode && health.model_label && <span className="status" title={`BURSA_LLM_PROVIDER=${health.provider} in the .env file in the project root; calls go through the LiteLLM gateway at ${health.gateway_url}.`}>Model: {health.model_label}</span>}
+        {admin && health && !health.model_calls_enabled && !mockMode && <span className="status needs_configuration" title="Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the gateway and the backend.">No API key</span>}
+        {admin && health && health.gateway_reachable === false && !mockMode && <span className="status needs_configuration" title={`Start the gateway with .\\scripts\\start-gateway.ps1 (it should answer at ${health.gateway_url}), then reload this page.`}>Gateway offline</span>}
         {assessment && !creating && <a className="text-link" href={`/api/assessments/${assessment.id}/document`} target="_blank" rel="noreferrer">Original PDF ↗</a>}
         {assessment && !creating && evidenceMode && <button className="secondary small-button" aria-pressed={showPdf} onClick={() => setShowPdf(v => !v)}>{showPdf ? 'Hide PDF' : 'Show PDF'}</button>}
         {canRun && !creating && !consumerCase && <button className="small-button" disabled={busy} onClick={() => void start()}>{assessment!.status === 'uploaded' ? assessment!.mode === 'mock' ? 'Run mock workflow' : 'Extract and review report' : 'Resume workflow'}</button>}
@@ -246,5 +250,5 @@ export function App() {
       {selected && <div className="selected-evidence"><strong>{admin ? selected.text.slice(0, 400) : readable(selected, 400).table ? `A table on page ${selected.page}: ${readable(selected, 300).text}` : readable(selected, 400).text}</strong>{selected.rationale && <p>Reviewer rationale: {selected.rationale}</p>}{admin && <details><summary>Evidence details</summary><dl className="metadata"><div><dt>Kind</dt><dd>{selected.kind}, from {selected.source}</dd></div><div><dt>Evidence ID</dt><dd>{selected.id}</dd></div><div><dt>Original SHA-256</dt><dd>{selected.document_sha256}</dd></div></dl></details>}</div>}
       <PdfSourceViewer simple={!admin} assessmentId={assessment.id} evidence={selected} context={context} canAnnotate={assessment.status !== 'running'} goTo={goTo} onSaved={element => void selectEvidence(element)}/>
     </aside>}
-  </div>
+  </div></ModelName.Provider>
 }

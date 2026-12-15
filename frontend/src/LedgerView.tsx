@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { request } from './api'
+import { useModelName } from './model'
 import { SumTable, Tag, toneOf } from './cards'
 
 export type Values = { amount: string; unit: string; currency: string; period: string; scope: string; component: string | null }
@@ -82,6 +83,7 @@ function Editor({ children, onCancel, onSave, busy, saveLabel = 'Save decision' 
 type Editing = { key: string; mode: 'fact' | 'treatment' | 'reject' | 'reason'; subject: string; action: string; label: string }
 
 export function LedgerView({ assessmentId, status, admin, onOpenEvidence }: { assessmentId: string; status: string; admin: boolean; onOpenEvidence: (id: string) => void }) {
+  const model = useModelName()
   const [ledger, setLedger] = useState<Ledger | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -99,7 +101,7 @@ export function LedgerView({ assessmentId, status, admin, onOpenEvidence }: { as
 
   if (error && !ledger) return <section className="view"><h2>Review &amp; result</h2><p className="error">{error}</p></section>
   if (!ledger) return <section className="view"><h2>Review &amp; result</h2><p className="muted">Loading…</p></section>
-  if (!ledger.available || !ledger.snapshot.facts.length) return <section className="view"><h2>Review &amp; result</h2><p className="muted">Nothing to review yet. Figures appear here after Haiku has investigated the report.</p></section>
+  if (!ledger.available || !ledger.snapshot.facts.length) return <section className="view"><h2>Review &amp; result</h2><p className="muted">Nothing to review yet. Figures appear here after {admin ? model : 'the AI'} has investigated the report.</p></section>
 
   const snap = ledger.snapshot
   const p = ledger.preview
@@ -179,7 +181,7 @@ export function LedgerView({ assessmentId, status, admin, onOpenEvidence }: { as
       <div className="fig-body">
         <div>
           <p className="fig-amount">{num(f.reviewed.amount)} <span className="fig-unit">{UNIT[f.reviewed.unit] ?? f.reviewed.unit}{f.reviewed.currency !== 'MYR' ? ` ${f.reviewed.currency}` : ''}</span></p>
-          {corrected.includes('amount') && <p className="fig-was">Haiku read {num(f.proposed.amount)}</p>}
+          {corrected.includes('amount') && <p className="fig-was">{model} read {num(f.proposed.amount)}</p>}
           <p className="fig-part">In group total income: <b>{inTotal ? COMPONENT[inTotal] : 'No'}</b>{corrected.includes('component') ? ` (was ${f.proposed.component ? COMPONENT[f.proposed.component] : 'not in total'})` : ''}</p>
         </div>
         <div className={`fig-verdict stacked ${tone}`}>
@@ -193,7 +195,7 @@ export function LedgerView({ assessmentId, status, admin, onOpenEvidence }: { as
             {t?.proposal?.review_reason && !t.allocations && <span className="fig-verdict-sub">{t.proposal.review_reason}</span>}
             <span className="fig-verdict-sub">Assessed non-compliant: {assessed(f.id) ? money(String(assessed(f.id)), f.reviewed.currency) : 'nothing counted yet'}</span>
           </div>
-          {t?.proposal?.evidence_ids?.[0] && <button className="text-button" onClick={() => onOpenEvidence(t.proposal!.evidence_ids[0])}>Why Haiku proposed this</button>}
+          {t?.proposal?.evidence_ids?.[0] && <button className="text-button" onClick={() => onOpenEvidence(t.proposal!.evidence_ids[0])}>Why {model} proposed this</button>}
         </div>
         <dl className="fig-decisions">
           <div><dt>Figure</dt><dd className={`ledger-state ${f.review.status}`}>{STATE[f.review.status]}</dd></div>
@@ -244,7 +246,7 @@ export function LedgerView({ assessmentId, status, admin, onOpenEvidence }: { as
   const decisionCount = needs.length
   return <section className="view ledger">
     <div className="panel-head"><h2>Review &amp; result</h2>{admin && <span className="hint">Ledger revision {ledger.revision}</span>}</div>
-    <p className="lead">Decide on each figure and its treatment. Every decision is kept with your reason; nothing {admin ? 'Haiku' : 'the AI'} proposed counts until you accept or correct it. The result is calculated from your decisions only, with exact decimals and no {admin ? 'model' : 'AI'}.</p>
+    <p className="lead">Decide on each figure and its treatment. Every decision is kept with your reason; nothing {admin ? model : 'the AI'} proposed counts until you accept or correct it. The result is calculated from your decisions only, with exact decimals and no {admin ? 'model' : 'AI'}.</p>
     {error && <p className="error" role="alert">{error}</p>}
 
     {!ledger.latest_calculation && ledger.status === 'completed' && <section className="panel"><h3>No frozen result yet</h3>
