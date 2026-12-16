@@ -27,16 +27,18 @@ class Settings(BaseSettings):
     bursa_verifier_model: str = "claude-haiku-5-5"
     bursa_verifier_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     # Every model call goes through the LiteLLM gateway (design decisions §14). "haiku" sends the
-    # requests above unchanged through its Anthropic pass-through; "ollama" sends them to a local model.
+    # requests above unchanged to its Anthropic-format endpoint; "ollama" sends them to a local model.
     bursa_llm_provider: Literal["haiku", "ollama"] = "haiku"
     bursa_gateway_url: str = "http://127.0.0.1:4000"
     litellm_master_key: str = ""   # the gateway's own key, the same .env value the gateway reads
-    # Must be a model_name in gateway/litellm.config.yaml.
+    # The backend's own key on the gateway: the start script registers it with a budget, limits and the models
+    # it may use. Empty: the backend sends the master key (no budget), as a gateway without its database needs.
+    bursa_gateway_key: str = ""
+    # Must be a model_name in gateway/models.yaml. Its timeout is set there, in the gateway.
     bursa_ollama_model: str = "qwen3.5:4b"
     # Sent to Ollama as num_ctx with every request: Ollama's default is far smaller and cuts longer prompts silently.
     bursa_ollama_context_tokens: int = 40960
     bursa_ollama_batch_chars: int = 12000
-    bursa_ollama_timeout_seconds: float = 1800
 
     @field_validator("anthropic_model", "bursa_verifier_model")
     @classmethod

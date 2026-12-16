@@ -2,24 +2,53 @@ import hashlib
 import uuid
 import time
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
 import json
 
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
-from pydantic import ValidationError
+from pydantic import AwareDatetime, BaseModel, FiniteFloat, ValidationError
 
 from bursa.models import CalculateRequest, LedgerDecisions, ReportMetadata, ReviewDecision, ManualEvidence
 from bursa.runtime import Conflict, Runtime
 from bursa.settings import Settings
 from bursa.store import Store
-from bursa.tracing import span
+from bursa.tracing import KEY, span
+from bursa import llm
+from bursa.store import now
 from bursa.coverage import coverage_summary
 from bursa.extraction import extraction_status, readable_text
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+MODEL_CHECK_SECONDS = 300          # a healthy model check is reused this long: each check is a small paid call on Haiku
+ALERT_DAYS = 31                    # a budget alert is shown for one budget period (30 days)
+
+
+class GatewayAlert(BaseModel):
+    """A budget alert LiteLLM posts to WEBHOOK_URL (set by the start script). Only these fields are kept."""
+    event: str
+    event_message: str = ""
+    key_alias: str | None = None
+    spend: FiniteFloat | None = None
+    max_budget: FiniteFloat | None = None
+    soft_budget: FiniteFloat | None = None
+
+    def plain_message(self) -> str:
+        """LiteLLM writes its alert text for Slack: backticks, line breaks and a "Key Budget:" prefix."""
+        if self.event in ALERT_WORDS:
+            return ALERT_WORDS[self.event]
+        line = self.event_message.replace("`", "").strip().split("\n")[0].strip()
+        return line.removeprefix("Key Budget:").strip() or self.event
+
+
+ALERT_WORDS = {"budget_crossed": "Budget used up", "soft_budget_crossed": "Alert level (soft budget) reached"}
+
+
+class StoredGatewayAlert(GatewayAlert):
+    message: str
+    received_at: AwareDatetime
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -41,18 +70,72 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "Assessment not found") from None
 
-    def gateway_reachable():
+    def gateway_readiness():
+        """(reachable, database): the gateway answers, and has its database (request log, spend, budgets)."""
         try:
-            return httpx.get(f"{settings.gateway_url}/health/liveliness", timeout=1).is_success
+            answer = httpx.get(f"{settings.gateway_url}/health/readiness", timeout=2)
         except httpx.HTTPError:
-            return False
+            return False, False
+        try:
+            database = answer.is_success and answer.json().get("db") == "connected"
+        except ValueError:
+            database = False
+        return True, database
+
+    alert_file = settings.data_dir / "gateway-alert.json"
+
+    def latest_alert():
+        try:
+            alert = StoredGatewayAlert.model_validate_json(alert_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return alert.model_dump(mode="json", exclude={"event_message"}) if datetime.now(timezone.utc) - alert.received_at < timedelta(days=ALERT_DAYS) else None
 
     @app.get("/health")
     def health():
+        reachable, database = gateway_readiness()
         return {"status": "ok", "mode": settings.bursa_workflow_mode, "model_calls_enabled": settings.bursa_workflow_mode == "evidence" and settings.model_configured,
                 "provider": settings.bursa_llm_provider, "model": settings.model, "model_label": settings.model_label,
-                "gateway_url": settings.gateway_url, "gateway_reachable": gateway_reachable(),
-                "fts5": True, "extraction_backend": settings.bursa_extraction_backend}
+                "gateway_url": settings.gateway_url, "gateway_reachable": reachable, "gateway_database": database,
+                "gateway_portal_url": f"{settings.gateway_url}/ui", "gateway_key": "backend" if settings.bursa_gateway_key else "master",
+                "gateway_alert": latest_alert(), "fts5": True, "extraction_backend": settings.bursa_extraction_backend}
+
+    model_checks = {}
+
+    @app.get("/gateway/model-check")
+    def model_check():
+        """Ask the gateway whether the selected model answers (LiteLLM /health?model=, a tiny real request)."""
+        model = settings.model
+        cached = model_checks.get(model)
+        if cached and time.monotonic() - cached[0] < MODEL_CHECK_SECONDS:
+            return cached[1]
+        try:
+            answer = httpx.get(f"{settings.gateway_url}/health", params={"model": model},
+                               headers={"Authorization": f"Bearer {llm.gateway_key(settings)}"}, timeout=330)
+            data = answer.json()
+        except (httpx.HTTPError, ValueError):
+            return {"model": model, "healthy": False, "checked_at": now(),
+                    "error": f"Could not reach the model gateway at {settings.gateway_url}. {llm.START_GATEWAY.replace(', then resume', '')}"}
+        data = data if isinstance(data, dict) else {}
+        healthy = answer.is_success and data.get("healthy_count", 0) > 0 and not data.get("unhealthy_count")
+        problem = None
+        if not healthy:
+            endpoint = next(iter(data.get("unhealthy_endpoints") or []), {})
+            error = data.get("error")
+            problem = endpoint.get("error") or (error.get("message") if isinstance(error, dict) else error) or f"The gateway answered {answer.status_code}."
+            problem = KEY.sub("[redacted]", str(problem))[:600]
+        result = {"model": model, "healthy": healthy, "checked_at": now(), "error": problem}
+        if healthy:
+            model_checks[model] = (time.monotonic(), result)
+        return result
+
+    @app.post("/gateway/alerts", status_code=204)
+    def gateway_alert(alert: GatewayAlert):
+        """LiteLLM's budget alerts (85%, 95% and 100% of the backend key's budget, and its soft budget)."""
+        alert_file.parent.mkdir(parents=True, exist_ok=True)
+        alert_file.write_text(json.dumps({"event": alert.event, "message": alert.plain_message(), "key_alias": alert.key_alias, "spend": alert.spend,
+                                          "max_budget": alert.max_budget, "soft_budget": alert.soft_budget, "received_at": now()}), encoding="utf-8")
+        return Response(status_code=204)
 
     @app.get("/assessments")
     def assessments():

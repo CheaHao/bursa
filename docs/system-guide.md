@@ -76,7 +76,8 @@ flowchart LR
         API["Backend<br/>FastAPI + LangGraph worker<br/>:8000"]
         DATA[("data/<br/>SQLite, original PDFs,<br/>hashed artifacts")]
         DOC["Docling layout and<br/>table models<br/>.cache/docling"]
-        GW["LiteLLM gateway<br/>:4000"]
+        GW["LiteLLM gateway<br/>:4000, portal /ui"]
+        GDB[("Gateway database<br/>Postgres in Docker :5442<br/>.cache/gateway-db")]
         OLL["Ollama<br/>:11434<br/>qwen3.5:4b"]
     end
     ANT["Anthropic API<br/>Claude Haiku 5.5"]
@@ -87,6 +88,9 @@ flowchart LR
     API --> DATA
     API --> DOC
     API -- "every model call" --> GW
+    GW --> GDB
+    GW -- "budget alerts" --> API
+    U2 -- "request log, spend" --> GW
     GW -- "BURSA_LLM_PROVIDER=haiku" --> ANT
     GW -- "BURSA_LLM_PROVIDER=ollama" --> OLL
 ```
@@ -490,7 +494,9 @@ sequenceDiagram
 
 ## 13. The model gateway: Haiku or a local model
 
-Every model call goes through a **LiteLLM gateway**, and one `.env` setting chooses the model. The two routes are deliberately different:
+Every model call goes through a **LiteLLM gateway**, and one `.env` setting chooses the model. The gateway does what it is built for: retries, timeouts, the cost of each call, token counting, the backend's key with its budget and limits, budget alerts, and a request log with a portal. The app keeps what LiteLLM cannot do: workflow state, evidence traces, tool checks and the calculation.
+
+The Anthropic token-count endpoint bypasses LiteLLM's completion router. Those count requests alone use two SDK retries; completions retain zero SDK retries. Admin refreshes health five seconds after each response so new budget alerts appear without a reload, while model probes only repeat when relevant model/readiness settings or the Admin view change. Non-finite alert amounts are rejected, and malformed saved alerts are ignored so they cannot break health reporting.
 
 ```mermaid
 flowchart LR
@@ -498,27 +504,55 @@ flowchart LR
         COV["coverage.py"]
         INV["investigation.py"]
         VER["verification.py"]
-        LLM["llm.py"]
+        LLM["llm.py<br/>one send per request,<br/>tags, cost from the answer"]
     end
     subgraph GW["LiteLLM gateway :4000 (LiteLLM 1.113.5)"]
-        PT["/anthropic/v1/messages<br/>pass-through, no translation"]
-        CC["/v1/chat/completions<br/>model_list: qwen3.5:4b, gemma4:12b, qwen3.8:27b"]
+        MSG["/v1/messages<br/>Anthropic format"]
+        CC["/v1/chat/completions"]
+        TC["/v1/messages/count_tokens<br/>/utils/token_counter"]
+        RT["router<br/>models.yaml: timeouts,<br/>2 retries on 429 / 5xx"]
+        KEY["key bursa-backend<br/>US$5 per 30 days,<br/>120 rpm, 4 models"]
     end
     COV & INV & VER --> LLM
-    LLM -- "haiku: Anthropic SDK,<br/>x-api-key = LITELLM_MASTER_KEY,<br/>requests unchanged" --> PT
+    LLM -- "haiku: Anthropic SDK,<br/>requests unchanged" --> MSG
     LLM -- "ollama: OpenAI SDK,<br/>JSON schema / function tools,<br/>num_ctx, think: false" --> CC
-    PT -- "adds ANTHROPIC_API_KEY" --> ANT["Anthropic<br/>claude-haiku-5-5"]
-    CC -- "ollama_chat/..." --> OLL["Ollama :11434"]
+    LLM -- "size check before each call" --> TC
+    MSG & CC --> KEY --> RT
+    RT -- "adds ANTHROPIC_API_KEY" --> ANT["Anthropic<br/>claude-haiku-5-5"]
+    RT -- "ollama_chat/..." --> OLL["Ollama :11434<br/>qwen3.5:4b, gemma4:12b, qwen3.8:27b"]
+    RT -. "spend log, prompts" .-> DB[("Postgres :5442")]
+```
+
+Each call carries headers that the gateway uses, and the answer brings back what it measured:
+
+```mermaid
+sequenceDiagram
+    participant A as llm.py
+    participant G as LiteLLM gateway
+    participant M as Anthropic or Ollama
+    participant D as Gateway database
+    A->>G: Authorization: BURSA_GATEWAY_KEY<br/>x-litellm-session-id: report ID<br/>x-litellm-tags: assessment:ID, step:NAME, prompt:VERSION
+    G->>G: key allowed this model? budget left? rate limit?
+    alt refused
+        G-->>A: 422 budget used up / 403 model not allowed / 429
+    else allowed
+        G->>M: the request (tried up to 3 times on 429 / 5xx)
+        M-->>G: answer
+        G->>D: spend log row: cost, tokens, tags, prompt and answer
+        G-->>A: answer + x-litellm-response-cost + x-litellm-call-id
+        A->>A: trace keeps the cost and call ID
+    end
 ```
 
 | | Haiku (`BURSA_LLM_PROVIDER=haiku`, default) | Local (`BURSA_LLM_PROVIDER=ollama`) |
 | --- | --- | --- |
-| Client | Anthropic SDK | OpenAI SDK |
+| Client and route | Anthropic SDK, `/v1/messages` | OpenAI SDK, `/v1/chat/completions` |
 | Structured output | One strict tool (coverage), 21 tools (investigator), `output_config` (second check) | JSON schema with `$ref`s inlined (Ollama constrains output to it); 21 function tools with `tool_choice: required` |
-| Size check | `count_tokens` before each call | Estimate (characters ÷ 3) before; Ollama's real count after, and an answer to an over-limit prompt is discarded |
+| Size check | The gateway's `count_tokens` (Anthropic's count) before each call | The gateway's token counter before; Ollama's real count after, and an answer to an over-limit prompt is discarded |
 | Context | Model default | `num_ctx` = `BURSA_OLLAMA_CONTEXT_TOKENS` (40,960), because Ollama's default silently cuts long prompts |
 | Coverage batch | 36,000 characters | 12,000 characters, and the batch's exact IDs as a JSON-schema `enum` |
-| Cost recorded | Estimated from list prices | US$0 |
+| Timeout (`models.yaml`) | 300 s | 1,800 s |
+| Cost recorded | The gateway's cost for the call | US$0 |
 
 Failures that a person can fix stop the run at **needs configuration**, with what to do. Resume continues it:
 
@@ -526,16 +560,34 @@ Failures that a person can fix stop the run at **needs configuration**, with wha
 flowchart TD
     CALL["Model call through the gateway"] --> ERR{"Error?"}
     ERR -- none --> OK["Answer used"]
-    ERR -- "timeout" --> TO["Not treated as a stopped gateway.<br/>Haiku: retried. Local: not retried,<br/>since each try can wait 1,800 s"]
+    ERR -- "5xx, 429" --> RETRY["The gateway tries twice more;<br/>still failing: the run fails"]
+    ERR -- "408 timeout" --> TO["Not retried and not a stopped gateway:<br/>the run fails"]
     ERR -- "connection refused" --> NC1["needs configuration:<br/>start the gateway (start-gateway.ps1)"]
-    ERR -- "401" --> NC2["needs configuration:<br/>same LITELLM_MASTER_KEY for both"]
-    ERR -- "local: 5xx, cannot reach Ollama" --> NC3["needs configuration:<br/>start Ollama"]
-    ERR -- "local: 400 Invalid model name" --> NC4["needs configuration:<br/>add the model to gateway/litellm.config.yaml"]
+    ERR -- "401" --> NC2["needs configuration:<br/>check BURSA_GATEWAY_KEY / LITELLM_MASTER_KEY"]
+    ERR -- "422 budget used up" --> NC6["needs configuration:<br/>raise BURSA_GATEWAY_BUDGET_USD, restart the gateway"]
+    ERR -- "403 model not allowed for the key" --> NC7["needs configuration:<br/>add the model to gateway/models.yaml, restart"]
+    ERR -- "local: cannot reach Ollama" --> NC3["needs configuration:<br/>start Ollama"]
+    ERR -- "local: 400 Invalid model name" --> NC4["needs configuration:<br/>add the model to gateway/models.yaml"]
     ERR -- "local: 404 model not found" --> NC5["needs configuration:<br/>ollama pull the model"]
-    ERR -- "5xx, 429 (transient)" --> RETRY["Retried twice, then the run fails"]
 ```
 
-`scripts/start-gateway.ps1` installs the pinned LiteLLM into `.cache/gateway` on first use. It reads `.env` the way the backend does, so both sides use the same keys.
+`scripts/start-gateway.ps1` installs the pinned LiteLLM into `.cache/gateway` on first use and reads `.env` the way the backend does. With Docker running it starts the database and registers the backend's key; without Docker the gateway still serves every model, without its log, portal, key or alerts:
+
+```mermaid
+flowchart TD
+    S["start-gateway.ps1"] --> ENV["read .env<br/>(the environment wins)"]
+    ENV --> INST{"LiteLLM 1.113.5 and<br/>prisma installed?"}
+    INST -- no --> I["install into .cache/gateway"] --> D
+    INST -- yes --> D{"Docker running?"}
+    D -- yes --> DB["docker compose up: Postgres :5442,<br/>data in .cache/gateway-db"]
+    DB --> FULL["litellm.config.yaml<br/>+ models.yaml"]
+    FULL --> READY["wait for /health/readiness: db connected"]
+    READY --> K{"BURSA_GATEWAY_KEY set?"}
+    K -- yes --> REG["look up alias bursa-backend, compare the key's hash:<br/>same key: update budget and limits<br/>other key: delete it, register this one<br/>none: register"]
+    K -- no --> WARN["warn: the backend uses the master key, no budget"]
+    REG & WARN --> PORTAL["print the portal URL: /ui,<br/>user admin, password LITELLM_MASTER_KEY"]
+    D -- no --> BASIC["litellm.basic.config.yaml<br/>+ models.yaml<br/>say what is off"]
+```
 
 ## 14. Observability: traces, artifacts and the timeline
 
@@ -549,7 +601,7 @@ flowchart TB
     WE --> N5["human_review"]
     WE --> N6["calculate_and_report"]
     N2 --> X1["extract_document<br/>steps: native_page_processed, docling..."]
-    N3 --> C1["haiku_coverage_batch x n<br/>steps: count_request_tokens,<br/>model_response_received, model_retry"]
+    N3 --> C1["haiku_coverage_batch x n<br/>steps: count_request_tokens,<br/>model_response_received"]
     N4 --> AG["investigator.agent"] --> MT["haiku_investigator_turn<br/>request + response artifacts"]
     N4 --> TL["investigator.tools"] --> TS["tool spans<br/>input, result or refusal"]
     N4 --> VF["investigator.verify"] --> VC["verifier_check"]
@@ -560,7 +612,28 @@ flowchart TB
     VC -.-> ART
 ```
 
-- **Timeline & cost** is computed from these traces on request. For each run it shows the stages and their timings, model calls with tokens, estimated cost and model and prompt versions, tool calls and refusals, and errors.
+- **Timeline** is computed from these traces on request. For each run it shows the stages and their timings, tool calls and refusals, and errors. Model calls, tokens and cost are not repeated there: the LiteLLM portal shows them, and Timeline links to its request log.
+- **The LiteLLM portal** (`/ui`, user `admin`, password `LITELLM_MASTER_KEY`) is the second view, for model calls only. Its **Logs** page lists every call with its prompt, answer, tokens, cost and time; searching for a report's ID finds its calls (the session ID). **Usage** shows spend by day, model and tag (`assessment:…`, `step:…`, `prompt:…`). The backend key's budget and spend are under **Virtual Keys**.
+- **Budget alerts:** LiteLLM posts to `POST /gateway/alerts` at the key's soft budget (80%), at 85% and 95%, and when the budget is used up. Admin shows the latest as **Budget alert**, linked to the portal.
+
+```mermaid
+flowchart LR
+    subgraph App["App: evidence and workflow"]
+        TR["Traces and artifacts<br/>every step, tool and calculation,<br/>each model call's cost and call ID"]
+        TLV["Timeline: runs, stages,<br/>tool calls, errors"]
+        TRV["Trace view"]
+        DOS["Dossier"]
+    end
+    subgraph LP["LiteLLM portal: model calls"]
+        LOG["Logs: prompt, answer,<br/>tokens, cost, time"]
+        USE["Usage: spend by model and tag"]
+        VK["Virtual Keys: budget, spend, limits"]
+    end
+    TR --> TLV & TRV & DOS
+    TLV -- "Open the request log" --> LOG
+    LOG -. "search by report ID (session)" .- TR
+```
+
 - **Trace** shows any step's full input, process and output, with links to its artifacts.
 - **What it measured on Heineken Malaysia:** about US$1.03 across 478 model calls, split into coverage about US$0.20 and 13 investigation rounds about US$0.83.
 
@@ -757,7 +830,7 @@ React 19 and PDF.js, built with Vite. A switch at the top right chooses how much
 
 ```mermaid
 flowchart LR
-    APP["App.tsx<br/>assessment list, mode switch,<br/>model and gateway chips"] --> CON["Consumer: ConsumerCase.tsx<br/>plain words, one page per report"]
+    APP["App.tsx<br/>assessment list, mode switch,<br/>model check, gateway and budget-alert chips"] --> CON["Consumer: ConsumerCase.tsx<br/>plain words, one page per report"]
     APP --> ADM["Admin: everything"]
     CON --> C1["Result<br/>pass / fail / not enough information,<br/>how it is worked out"]
     CON --> C2["Check figures<br/>Agree / Change / Not used / Undo"]
@@ -768,7 +841,7 @@ flowchart LR
     ADM --> A3["Model review (coverage)"]
     ADM --> A4["Investigation<br/>InvestigationView.tsx"]
     ADM --> A5["Review & result<br/>LedgerView.tsx"]
-    ADM --> A6["Timeline & cost<br/>TimelineView.tsx"]
+    ADM --> A6["Timeline<br/>TimelineView.tsx<br/>link to the LiteLLM request log"]
     ADM --> A7["Trace<br/>TraceInspector.tsx"]
     C4 & A2 & A5 --> PDFV["PdfSourceViewer.tsx<br/>value highlighted in amber,<br/>context in blue, rotate and zoom,<br/>reviewer-selected regions"]
 ```
@@ -779,13 +852,13 @@ The interface polls: the assessment list every second, the investigation every 2
 
 ```mermaid
 flowchart LR
-    subgraph L1["pytest: 126 tests, no network, no API spend"]
+    subgraph L1["pytest: 167 tests, no network, no API spend"]
         direction LR
         U1["Fake HTTP transport for the Anthropic and OpenAI SDKs<br/>request contract, gateway paths, keys, error mapping"]
         U2["Scripted reviewer and investigator<br/>the real LangGraph graph end to end"]
         U3["Synthetic PDFs (reportlab)<br/>an 8-page investigation report,<br/>rotated, cropped and image-only pages"]
         U4["Calculation cases<br/>5% threshold edges, splits, replay, dossier verify"]
-        U5["start-gateway.ps1 functions in Windows PowerShell<br/>.env read as python-dotenv reads it"]
+        U5["start-gateway.ps1 functions in Windows PowerShell<br/>.env read as python-dotenv reads it,<br/>key registration against a fake gateway"]
     end
     subgraph L2["Playwright: 3 browser suites"]
         direction LR
@@ -797,7 +870,7 @@ flowchart LR
         direction LR
         V1["Heineken Malaysia FY2025: 13 investigation rounds"]
         V2["Bank Islam: coverage of 137 pages"]
-        V3["Gateway: Haiku and qwen3.5:4b on the 8-page report,<br/>gateway down, Ollama down, resume"]
+        V3["Gateway: Haiku and qwen3.5:4b on the 8-page report,<br/>gateway down, Ollama down, budget used up, resume;<br/>portal log matches the traces"]
     end
     L1 --> L2 --> L3
 ```
@@ -810,7 +883,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     subgraph T1["Terminal 1"]
-        G[".\scripts\start-gateway.ps1<br/>LiteLLM :4000"]
+        G[".\scripts\start-gateway.ps1<br/>LiteLLM :4000, portal /ui"]
     end
     subgraph T2["Terminal 2"]
         B[".\scripts\start-backend.ps1<br/>uvicorn :8000, one worker"]
@@ -819,12 +892,14 @@ flowchart LR
         F[".\scripts\start-frontend.ps1<br/>Vite :5173"]
     end
     O["Ollama app :11434<br/>(only for the local model)"]
-    ENV[(".env<br/>BURSA_LLM_PROVIDER,<br/>ANTHROPIC_API_KEY,<br/>LITELLM_MASTER_KEY")]
+    DK["Docker Desktop<br/>gateway database :5442<br/>(optional)"]
+    ENV[(".env<br/>BURSA_LLM_PROVIDER,<br/>ANTHROPIC_API_KEY,<br/>LITELLM_MASTER_KEY,<br/>BURSA_GATEWAY_KEY")]
     ENV -.-> G
     ENV -.-> B
     F -- "/api proxy" --> B
     B --> G
     G --> O
+    G --> DK
 ```
 
 The [README](../README.md) has the install steps, the settings and the known limitations.
@@ -844,3 +919,6 @@ The [README](../README.md) has the install steps, the settings and the known lim
 | Dossier | The exported result with its evidence and snapshot, re-checkable offline. |
 | Needs configuration | A stopped run that a person can fix (start something, set a key) and resume. |
 | Gateway | The LiteLLM proxy that every model call goes through. |
+| Portal | LiteLLM's own web page (`/ui` on the gateway): the request log, spend by model and tag, and the backend key. |
+| Backend key | `BURSA_GATEWAY_KEY`, the key the backend sends to the gateway, registered with a budget, limits and the models it may use. |
+| Budget alert | A message the gateway sends to the backend when the backend key passes 80%, 85%, 95% or 100% of its budget. |

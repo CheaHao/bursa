@@ -1167,12 +1167,13 @@ Decided and built on 14 December 2026. Code: `backend/bursa/dossier.py`; screens
 - `dossier.html` is one self-contained page with no external files, set for A4. The browser's print dialog saves it as PDF; a PDF library was not added. All text is HTML-escaped.
 - Each evidence reference links to its quoted text further down the page.
 
-### 13.4 Timeline & cost
+### 13.4 Timeline
 
 - `GET /timeline` summarises the traces. Each workflow run gets its stages, statuses and timings, its model calls with tokens and estimated cost, its model and prompt versions, its tool calls and refusals, and its errors.
 - Totals are also given by model step (coverage, investigator, second check). The latest round's refused calls are listed with their reasons, with the second check's verdict counts. Records outside the runs are counted apart: uploads, searches, decisions, recalculations and exports.
 - **An error is counted once, where it started:** a failed record with no failed child. A failed model call otherwise also showed as a failed agent node and a failed stage. On the Heineken data this gives 4 errors, not 12: two "grammar too large" (11.7) and two "model not found" (the full stop in `.env`).
-- Cost is estimated from the token usage recorded with each model call, at list prices. Cached tokens are not priced separately, and the screen says so. The Heineken report's records come to about US$1.03 over 478 calls, across all 13 rounds.
+- Cost was estimated from the token usage recorded with each model call, at list prices. The Heineken report's records come to about US$1.03 over 478 calls, across all 13 rounds.
+- **Since §14.5:** the screen is called **Timeline** and no longer shows model calls, tokens or cost. Those are in the LiteLLM portal, which lists every call by report; the screen links to it. The API and the dossier still give them, from the traces, with each call's cost as the gateway worked it out.
 - No new logging. General logs keep only diagnostics (an assessment ID and a traceback); full inputs and outputs stay in the hashed trace artifacts.
 
 ### 13.5 A browser test of the whole flow without a model
@@ -1323,10 +1324,10 @@ Changed on 14 December 2026. The user found the Consumer views still messy, the 
 
 | Model | App sends | Gateway route | Why |
 | --- | --- | --- | --- |
-| Haiku | Anthropic SDK, the same requests as before | `/anthropic/v1/messages` (pass-through, no translation) | Strict tools, token counting, `effort` and betas reach Anthropic unchanged. The 13 tuned Heineken rounds stay valid. |
+| Haiku | Anthropic SDK, the same requests as before | `/v1/messages`, LiteLLM's Anthropic-format endpoint (until §14.5: the `/anthropic` pass-through) | The requests reach Anthropic unchanged (checked, §14.6), so the 13 tuned Heineken rounds stay valid, and they now pass through LiteLLM's router: retries, timeouts, cost, key, budget and request log apply. |
 | Local | OpenAI SDK, chat completions | `/v1/chat/completions` → `ollama_chat/<model>` | LiteLLM's best-supported route to Ollama. JSON-schema answers are constrained by Ollama's output grammar, and tool calls are native. Anthropic-format requests to Ollama would be translated twice, with known stop-reason quirks. |
 
-- The app sends only the gateway's key (`LITELLM_MASTER_KEY`). Only the gateway sends `ANTHROPIC_API_KEY` to Anthropic; the backend still reads it, to tell whether Haiku is set up. Both read the same `.env`, the same way: `scripts/start-gateway.ps1` follows python-dotenv's rules (an inline ` # comment` is not part of the value; quotes are removed; a variable already set in the environment wins over `.env`), which is how the backend reads it through pydantic-settings. A test compares the two.
+- The app sends only a gateway key: its own `BURSA_GATEWAY_KEY` (§14.5), or `LITELLM_MASTER_KEY` when that is empty. Only the gateway sends `ANTHROPIC_API_KEY` to Anthropic; the backend still reads it, to tell whether Haiku is set up. Both read the same `.env`, the same way: `scripts/start-gateway.ps1` follows python-dotenv's rules (an inline ` # comment` is not part of the value; quotes are removed; a variable already set in the environment wins over `.env`), which is how the backend reads it through pydantic-settings. A test compares the two.
 - Error text written to traces has any `sk-…` key removed, the gateway's key included.
 - The gateway runs from its own environment (`.cache/gateway`, LiteLLM 1.113.5 pinned). It is not one of the app's dependencies. `uv tool run` was tried first; Windows blocked its throwaway environment twice ("access denied" on a cache rename).
 - **Kept on purpose:**
@@ -1338,22 +1339,23 @@ Changed on 14 December 2026. The user found the Consumer views still messy, the 
 
 - **Context window:** `num_ctx` (`BURSA_OLLAMA_CONTEXT_TOKENS`, default 40,960) is sent with every request. Ollama's default is far smaller and cuts longer prompts without saying so. Investigator turns on Heineken used up to about 29k tokens. `ollama ps` confirmed 40,960. `think: false` turns off hidden reasoning.
 - **Size checks:**
-  - Ollama has no token-counting endpoint, so the size is estimated before sending (characters / 3). Measured against Ollama's own count, the estimate was 0.89× for coverage (dense JSON) and 1.3× for investigator turns.
-  - The estimate alone could let a prompt through that Ollama then cuts. So an answer whose real prompt count is over the limit is not used: coverage splits the batch; other calls fail with a message naming the setting.
+  - Ollama has no token-counting endpoint. The size was first estimated in the app (characters / 3; measured against Ollama's own count, 0.89× for coverage and 1.3× for investigator turns). Since §14.5 the gateway counts it (`/utils/token_counter`, messages and tools).
+  - The count alone could let a prompt through that Ollama then cuts. So an answer whose real prompt count is over the limit is not used: coverage splits the batch; other calls fail with a message naming the setting.
 - **Exact IDs:** coverage answers are limited to the batch's own unit and evidence IDs (a JSON-schema `enum`). In the first live run, `qwen3.5:4b` dropped `#part1` from all 38 unit IDs, so the existing check rightly used none of them. With the list, 38 of 38 were reviewed.
 - **Prompt:** the coverage prompt's last line asks for a JSON object instead of the tool (`coverage-map-v3+json`). The investigator and second-check prompts are unchanged.
 - **Tool calls:** the investigator's 21 tools are sent as function tools with `tool_choice: required`; the gateway drops it when Ollama cannot honour it. Arguments that are not a JSON object reach `execute()` under a key no tool accepts, so they are refused with a reason rather than crashing. A call written as JSON text (LiteLLM's fallback, or OpenAI's own `{"function": {…}}` shape) is read too.
 - **Flat schemas:** `$ref`s are replaced by their definitions, keeping what sits beside a reference (a field's description). A self-referencing schema is refused with a clear error; none exists today.
-- **Cost and time:** local calls are recorded at US$0. Their token counts are recorded too.
+- **Cost and time:** local calls are recorded at US$0 (the gateway reports no cost for them). Their token counts are recorded too.
 
 ### 14.3 Failures stop at "needs configuration"
 
 - **What stops a run:** each of these is fixed by starting something or changing a setting. The run stops at **needs configuration** with what to do, and **Resume workflow** continues it once fixed.
   - The gateway not answering. Checked live: with the gateway stopped, a run stopped at coverage with the start hint; after starting the gateway, Resume took the same assessment to review.
   - The gateway refusing the key (401).
-  - Local only: the gateway cannot reach Ollama; the gateway does not list `BURSA_OLLAMA_MODEL` (400 "Invalid model name"); Ollama has not pulled the model (404 "not found"). The messages say to start Ollama, to add the model to `gateway/litellm.config.yaml`, or to run `ollama pull <model>`. The gateway's wording for all three was checked live with LiteLLM 1.113.5.
-- **What does not:** a timeout is not treated as a stopped gateway. Local models can be slow, so the gateway allows 1,800 seconds (`BURSA_OLLAMA_TIMEOUT_SECONDS`), and a local call that runs past it is not retried: two more attempts would keep the run waiting up to 90 minutes.
-- **Admin:** shows **Model: …** and **Gateway offline** from `/health`.
+  - Local only: the gateway cannot reach Ollama; the gateway does not list `BURSA_OLLAMA_MODEL` (400 "Invalid model name"); Ollama has not pulled the model (404 "not found"). The messages say to start Ollama, to add the model to `gateway/models.yaml`, or to run `ollama pull <model>`. The gateway's wording for all three was checked live with LiteLLM 1.113.5.
+  - Since §14.5: the backend key's budget used up (the gateway's 422 `budget_exceeded`), and the key not allowed the model (403). The messages say what to raise or add.
+- **What does not:** a timeout is not treated as a stopped gateway. Local models can be slow, so the gateway allows 1,800 seconds for them and 300 for Haiku (each model's `timeout` in `gateway/models.yaml`), and a call that runs past it is not retried: two more attempts would keep a local run waiting up to 90 minutes.
+- **Admin:** shows **Model: …** and **Gateway offline** from `/health`; since §14.5 also the model check and budget alerts.
 
 ### 14.4 Live checks (2026-12-16)
 
@@ -1371,3 +1373,68 @@ On the 8-page synthetic report, with separate data folders; the user's data was 
 - **Gateway log noise:** LiteLLM logs "Unable to prepare pass-through success logging" (KeyError `content`) for pass-through token counts. It is LiteLLM's own spend logging; the responses are unaffected.
 - **Not measured:** local-model quality on real reports. Expect it to be well below Haiku's. The checks that stop invented figures still apply (§11.2), as do the second check and human review.
 
+### 14.5 Using what LiteLLM provides
+
+- **Asked (2026-12-16):** use LiteLLM as much as is useful, not for its own sake. Where LiteLLM provides a function the app already had, use LiteLLM's. No fallbacks to other models. What the LiteLLM portal shows is not shown again in the app.
+- **Decided with the user:** the gateway's database is Postgres in Docker, with its data on D: (`.cache/gateway-db`). The backend's budget is US$5 per 30 days.
+- **The enabler:** Haiku moved from the pass-through, which only forwards, to LiteLLM's own Anthropic-format endpoint `/v1/messages`. The requests are the same; now they go through the router.
+
+| Function | Before | Now |
+| --- | --- | --- |
+| Retries | loops in coverage, investigator and local calls | the gateway: 2 retries on 429 and 5xx (`router_settings`); each completion is sent once by the app. Anthropic token counts alone use 2 SDK retries because LiteLLM's count endpoint bypasses its router |
+| Timeouts | SDK timeout per call site | each model's `timeout` in `gateway/models.yaml`; a timeout is not retried |
+| Cost of a call | app price table, list prices | the gateway's `x-litellm-response-cost`, kept in the trace; the price table is gone |
+| Token counting | Haiku: Anthropic's count; local: characters / 3 | Haiku: `/v1/messages/count_tokens` through the gateway; local: `/utils/token_counter` |
+| Key, budget, limits | the master key, no limits | backend key `bursa-backend`: US$5 per 30 days, alert at US$4, 120 requests and 2M tokens a minute, the four listed models |
+| Budget alerts | none | LiteLLM posts to the backend (`POST /gateway/alerts`); Admin shows **Budget alert** |
+| Request log | the app's traces only | LiteLLM's log with prompts and answers, in the portal (`/ui`), searchable by report |
+| Model check | gateway reachable or not | `GET /gateway/model-check` asks the gateway to call the chosen model; Admin shows the result before a run |
+| Model calls, tokens, cost on screen | Timeline & cost | the portal; Timeline links to it |
+
+- **Tags:** each call carries `x-litellm-session-id: <report ID>` and the tags `assessment:<id>`, `step:<trace name>` and `prompt:<version>`. The portal's log finds a report's calls by its ID; its usage page groups spend by tag.
+- **The key:** `BURSA_GATEWAY_KEY` is a value the user sets in `.env`. The start script registers it with its budget and limits each time it starts the gateway. It looks the alias up first and compares the key's SHA-256 hash, so a changed key replaces the old one and no request fails (LiteLLM logs each failed key request as an error). The key never appears in a URL.
+- **Two configs, one model list:** `gateway/models.yaml` holds the models, timeouts and retries. `litellm.config.yaml` (Docker running) adds the database, stored prompts and alerts; `litellm.basic.config.yaml` (no Docker) runs without them, and the start script says what is off. Postgres listens on 127.0.0.1:5442, as 5432 and 5433 are in use on this laptop.
+- **Kept in the app:** Resume and batch reuse (workflow state, not request caching); the traces and their artifacts, which are evidence and part of the dossier's hashes; tool checks, refusals and the Decimal calculation; turning a gateway error into **needs configuration**; the Trace view, whose model spans sit beside tool and calculation spans that LiteLLM never sees.
+- **Not used, and why:**
+  - *Fallbacks:* the user's decision. A different model would answer a request tuned for another.
+  - *Request cache:* evidence and unit IDs include the extraction run, so an identical request recurs only on Resume after a step failed, usually because its answer was refused. The cache would replay the refused answer. Tried in the spike (Redis) and dropped.
+  - *Cooldowns:* they only skip a failing deployment when there is another one; each model has one.
+  - *Prompt-injection check:* 48 s for 2,000 characters and 105 s for 6,000 on this laptop, and it does not run on `/v1/messages`.
+- **LiteLLM is free:** the open-source proxy runs locally. Some portal features (SSO, audit logs) are for paying users; none is used here.
+
+### 14.6 Spike results (LiteLLM 1.113.5)
+
+Run against a capture server that records what reaches the provider, plus one real Haiku call (about US$0.0001).
+
+- `/v1/messages` passes the investigator's, the second check's and coverage's requests through unchanged, apart from an added `"stream": false`. `count_tokens` reaches Anthropic.
+- The second check's `fallbacks` body field was dropped by LiteLLM, so that path was removed. `output_config` (effort and JSON schema) works on the plain endpoint.
+- The cost header matches list price (467 input and 64 output tokens: US$0.0000787). Ollama calls have no cost header.
+- Errors: budget used up 422, model not allowed 403, rate limit 429, timeout 408 after one attempt; 500 and 529 are tried three times in all.
+- `/health?model=` for a local thinking model timed out at 60 s until `health_check_max_tokens: 5` was set; then 1 s.
+- The budget webhook arrived for 85%, 95%, the soft budget and the full budget.
+
+### 14.7 Live checks (2026-12-16, after §14.5)
+
+The real start script with Docker, a test key, and a separate data folder (`data/live-litellm`).
+
+| Check | Result |
+| --- | --- |
+| Start script, first run | Database started, 269 migrations applied, key registered (US$5, alert at US$4, 4 models). Registering again, with a changed key and back: `updated`, `replaced`, `replaced`, no error logged. |
+| Portal | Sign-in as `admin` with the master key: 303 to `/ui`; a wrong password: 401. `/ui/logs` opens. |
+| Haiku, 8-page report | Review reached in 111 s. 23 calls; the gateway's log and the app's traces agree: US$0.048655. Each call tagged with report, step and prompt version; token counts are not logged as calls. |
+| Model check | Haiku and `qwen3.5:4b` healthy. |
+| Budget used up | Key budget cut to US$0.01 (spent US$0.049): a local run stopped at **needs configuration** with "The backend's budget on the model gateway is used up (US$0.05 of US$0.01) …". LiteLLM's `budget_crossed` alert reached the backend. Budget raised to US$5, backend restarted, **Resume** continued the same report. |
+| `qwen3.5:4b` after Resume | Coverage this time answered for 1 of 38 elements (the planted "ignore previous instructions" line) and left out the rest; the existing check recorded the batch as partial and the screening as not ready. The same request had covered 38 of 38 before (§14.4): a small model varies from run to run. The investigation then ran over 30 minutes (27 local calls in the gateway's log, US$0) and was left running. |
+| No Docker | With Docker hidden from the script: it started the basic config, listed what is off, and warned that `BURSA_GATEWAY_KEY` would be refused. Models answered and the token counter worked with the master key; the backend key got 401 (which the backend reports as needs configuration naming `BURSA_GATEWAY_KEY`). |
+
+### 14.8 Final branch review (2026-12-16)
+
+A fresh reviewer found three important issues, each reproduced by a failing test before its fix:
+
+- Admin now refreshes health five seconds after each response, showing new budget alerts without reloading. Model probes depend on model/readiness settings, not each new health response, so polling does not repeatedly call the model.
+- The webhook rejects non-finite spend, budget and soft-budget amounts. Stored alerts are validated, including their timestamp, and invalid files are ignored rather than breaking `/health`.
+- LiteLLM 1.113.5's Anthropic token-count endpoint calls its provider directly, bypassing the completion router. Those requests alone use two SDK retries; completions retain zero SDK retries. No custom retry loop was restored.
+
+Validation: 167 pytest tests passed, frontend build passed, and all three browser suites passed (four browser tests). No further model calls were made. The mock browser test allows 15 seconds for initial health readiness on Windows. The build retains its large-chunk advisory.
+
+Deferred minor: `frontend/src/system.css` has a trailing comma on the numeric-cell selector, joining it to the trace-layout rule and losing numeric alignment/tabular-number formatting. This does not affect values or calculations. Local-only authentication and broader qwen quality evaluation remain outside this branch's scope.

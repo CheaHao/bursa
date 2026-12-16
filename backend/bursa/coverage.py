@@ -2,7 +2,6 @@
 import hashlib
 import json
 import re
-import time
 import uuid
 from contextlib import closing
 from typing import Literal
@@ -70,7 +69,7 @@ class HaikuReviewer:
     def review(self, units):
         if self.settings.local:
             return self.review_local(units)
-        from anthropic import APIConnectionError, RateLimitError, InternalServerError, transform_schema
+        from anthropic import transform_schema
         messages = [{"role": "user", "content": json.dumps({"units": units}, ensure_ascii=False)}]
         tool = {"name": "record_coverage", "description": "Record coverage for every supplied unit and evidence-anchored section headings.", "input_schema": transform_schema(BatchOutput), "strict": True}
         request = {"model": self.settings.anthropic_model, "system": SYSTEM, "messages": messages,
@@ -80,44 +79,35 @@ class HaikuReviewer:
             if not self.settings.anthropic_api_key:
                 observation.step("configuration_check", {"configured": False, "environment_variable": "ANTHROPIC_API_KEY"})
                 raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the .env file in the project root (next to .env.example), then restart the gateway and the backend and resume. Extraction and search remain available.")
-            client = llm.anthropic_client(self.settings, 120)
+            client = llm.anthropic_client(self.settings, llm.call_headers(observation, PROMPT_VERSION))
             with llm.gateway_errors(self.settings), closing(client):
-                for attempt in range(1, 4):
-                    try:
-                        count = client.messages.count_tokens(**request).input_tokens
-                        observation.step("count_request_tokens", {"attempt": attempt, "input_tokens": count, "limit": self.settings.bursa_model_input_limit})
-                        if count > self.settings.bursa_model_input_limit:
-                            raise RequestTooLarge(f"Request has {count} input tokens; limit is {self.settings.bursa_model_input_limit}.")
-                        response = client.messages.create(**request, max_tokens=12000)
-                        raw = response.model_dump(mode="json")
-                        response_id = self.repository.artifact(self.assessment_id, "model_response", raw)
-                        observation.step("model_response_received", {"response_artifact_id": response_id, "stop_reason": response.stop_reason, "usage": response.usage.model_dump()})
-                        blocks = [b for b in response.content if b.type == "tool_use" and b.name == "record_coverage"]
-                        if response.stop_reason == "max_tokens":
-                            observation.finish({"response_artifact_id": response_id, "stop_reason": response.stop_reason}, **response.usage.model_dump())
-                            raise OutputTooLong(f"Answer for {len(units)} units hit the output limit; the batch will be split.")
-                        if response.stop_reason != "tool_use" or not blocks:
-                            observation.finish({"response_artifact_id": response_id, "stop_reason": response.stop_reason}, **response.usage.model_dump())
-                            raise ValueError(f"Model did not return a complete coverage tool result (stop reason: {response.stop_reason}); no coverage accepted.")
-                        if len(blocks) > 1:
-                            # The model can split its answer over several calls (or add an
-                            # empty one). Merge them; missing/duplicate unit checks still apply.
-                            observation.step("merged_tool_calls", {"calls": len(blocks), "items_per_call": [len(b.input.get("items", [])) for b in blocks]})
-                        parsed = BatchOutput(items=[i for b in blocks for i in BatchOutput.model_validate(b.input).items],
-                                             sections=[x for b in blocks for x in BatchOutput.model_validate(b.input).sections])
-                        usage = response.usage.model_dump()
-                        input_tokens = usage.get("input_tokens", 0)
-                        output_tokens = usage.get("output_tokens", 0)
-                        # Display estimate, not billing: uncached standard rates
-                        # checked during planning; retain actual token counts.
-                        estimate = input_tokens*.10/1_000_000 + output_tokens*.50/1_000_000
-                        observation.finish({"parsed": parsed.model_dump(), "response_artifact_id": response_id}, model=response.model, prompt_version=PROMPT_VERSION, estimated_usd=estimate, pricing_basis="Haiku 5.5 <=100k uncached request estimate; verify current billing", **usage)
-                        return parsed
-                    except (APIConnectionError, RateLimitError, InternalServerError) as error:
-                        observation.step("model_retry", {"attempt": attempt, "error": safe_error(error)})
-                        if attempt == 3:
-                            raise
-                        time.sleep(attempt)
+                # LiteLLM's token-count endpoint bypasses the router's retries.
+                count = client.with_options(max_retries=2).messages.count_tokens(**request).input_tokens
+                observation.step("count_request_tokens", {"input_tokens": count, "limit": self.settings.bursa_model_input_limit})
+                if count > self.settings.bursa_model_input_limit:
+                    raise RequestTooLarge(f"Request has {count} input tokens; limit is {self.settings.bursa_model_input_limit}.")
+                answer = client.messages.with_raw_response.create(**request, max_tokens=12000)
+                response = answer.parse()
+            raw = response.model_dump(mode="json")
+            response_id = self.repository.artifact(self.assessment_id, "model_response", raw)
+            observation.step("model_response_received", {"response_artifact_id": response_id, "stop_reason": response.stop_reason, "usage": response.usage.model_dump()})
+            blocks = [b for b in response.content if b.type == "tool_use" and b.name == "record_coverage"]
+            if response.stop_reason == "max_tokens":
+                observation.finish({"response_artifact_id": response_id, "stop_reason": response.stop_reason}, **response.usage.model_dump())
+                raise OutputTooLong(f"Answer for {len(units)} units hit the output limit; the batch will be split.")
+            if response.stop_reason != "tool_use" or not blocks:
+                observation.finish({"response_artifact_id": response_id, "stop_reason": response.stop_reason}, **response.usage.model_dump())
+                raise ValueError(f"Model did not return a complete coverage tool result (stop reason: {response.stop_reason}); no coverage accepted.")
+            if len(blocks) > 1:
+                # The model can split its answer over several calls (or add an
+                # empty one). Merge them; missing/duplicate unit checks still apply.
+                observation.step("merged_tool_calls", {"calls": len(blocks), "items_per_call": [len(b.input.get("items", [])) for b in blocks]})
+            parsed = BatchOutput(items=[i for b in blocks for i in BatchOutput.model_validate(b.input).items],
+                                 sections=[x for b in blocks for x in BatchOutput.model_validate(b.input).sections])
+            # The cost is the gateway's (design decisions §14); the token counts are the model's own.
+            observation.finish({"parsed": parsed.model_dump(), "response_artifact_id": response_id}, model=response.model, prompt_version=PROMPT_VERSION,
+                               **llm.gateway_cost(answer.headers), **response.usage.model_dump())
+            return parsed
 
     def review_local(self, units):
         # Ollama keeps its output to the schema, so the schema lists the exact IDs of this batch: a small model
@@ -130,12 +120,12 @@ class HaikuReviewer:
                                     response_format=response_format)
         with span(self.repository, self.assessment_id, "haiku_coverage_batch", {"prompt_version": LOCAL_PROMPT_VERSION, "request": request}, "model") as observation:
             with llm.gateway_errors(self.settings):
-                choice, usage, response_id = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request)
+                choice, usage, response_id, metadata = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request, LOCAL_PROMPT_VERSION)
             if choice.finish_reason == "length":
                 observation.finish({"response_artifact_id": response_id, "stop_reason": choice.finish_reason}, **usage)
                 raise OutputTooLong(f"Answer for {len(units)} units hit the output limit; the batch will be split.")
             parsed = BatchOutput.model_validate_json(llm.json_text(choice.message.content))
-            observation.finish({"parsed": parsed.model_dump(), "response_artifact_id": response_id}, **llm.local_metadata(self.settings, usage, LOCAL_PROMPT_VERSION))
+            observation.finish({"parsed": parsed.model_dump(), "response_artifact_id": response_id}, **metadata)
             return parsed
 
 

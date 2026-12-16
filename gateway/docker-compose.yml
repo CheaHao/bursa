@@ -1,0 +1,20 @@
+# The gateway's database, started by .\scripts\start-gateway.ps1 when Docker is running. It keeps the
+# request log, spend per call and per tag, the backend's key and its budget. The data stays in
+# .cache\gateway-db in this project folder. Reachable from this computer only.
+name: bursa-gateway
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: bursa-local-only
+      POSTGRES_DB: litellm
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports: ["127.0.0.1:5442:5432"]
+    volumes:
+      - ../.cache/gateway-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

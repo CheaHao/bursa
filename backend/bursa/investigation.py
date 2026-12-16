@@ -7,7 +7,6 @@ appear in the cited value evidence. Nothing here approves a finding or sends a m
 """
 import json
 import re
-import time
 import uuid
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
@@ -19,7 +18,7 @@ from bursa import llm
 from bursa.coverage import ModelNotConfigured
 from bursa.policies import BY_ID as POLICY, CLASSIFYING, POLICIES, POLICY_SET
 from bursa.store import now
-from bursa.tracing import safe_error, span
+from bursa.tracing import span
 
 PROMPT_VERSION = "investigator-v14"
 MAX_SAME_READ = 2   # an identical read is answered twice (once fresh, once from the log), then refused
@@ -1235,7 +1234,7 @@ def tool_definitions():
 
 
 class HaikuInvestigator:
-    """One model turn: send the case summary, receive tool calls. Transient API errors retry twice.
+    """One model turn: send the case summary, receive tool calls. Sent once; the gateway retries 429 and 5xx.
     Goes through the gateway: Haiku by default, or the local model (settings.local)."""
 
     def __init__(self, settings, repository, assessment_id):
@@ -1244,7 +1243,6 @@ class HaikuInvestigator:
     def turn(self, content):
         if self.settings.local:
             return self.turn_local(content)
-        from anthropic import APIConnectionError, RateLimitError, InternalServerError
         request = {"model": self.settings.anthropic_model, "system": SYSTEM,
                    "messages": [{"role": "user", "content": json.dumps(content, ensure_ascii=False, default=str)}],
                    "tools": tool_definitions(), "tool_choice": {"type": "any"}, "thinking": {"type": "disabled"}}
@@ -1252,38 +1250,32 @@ class HaikuInvestigator:
             if not self.settings.anthropic_api_key:
                 observation.step("configuration_check", {"configured": False, "environment_variable": "ANTHROPIC_API_KEY"})
                 raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the .env file in the project root (next to .env.example), then restart the gateway and the backend and resume.")
-            client = llm.anthropic_client(self.settings, 120)
+            client = llm.anthropic_client(self.settings, llm.call_headers(observation, PROMPT_VERSION))
             with llm.gateway_errors(self.settings), closing(client):
-                for attempt in range(1, 4):
-                    try:
-                        count = client.messages.count_tokens(**request).input_tokens
-                        observation.step("count_request_tokens", {"attempt": attempt, "input_tokens": count, "limit": self.settings.bursa_model_input_limit})
-                        if count > self.settings.bursa_model_input_limit:
-                            raise ValueError(f"Investigator request has {count} input tokens; limit is {self.settings.bursa_model_input_limit}.")
-                        response = client.messages.create(**request, max_tokens=4000)
-                        raw = response.model_dump(mode="json")
-                        response_id = self.repository.artifact(self.assessment_id, "model_response", raw)
-                        usage = response.usage.model_dump()
-                        observation.step("model_response_received", {"response_artifact_id": response_id, "stop_reason": response.stop_reason, "usage": usage})
-                        found = [{"name": b.name, "input": b.input} for b in response.content if b.type == "tool_use"]
-                        estimate = usage.get("input_tokens", 0) * .10 / 1_000_000 + usage.get("output_tokens", 0) * .50 / 1_000_000
-                        observation.finish({"tool_calls": found, "response_artifact_id": response_id}, model=response.model, prompt_version=PROMPT_VERSION,
-                                           estimated_usd=estimate, pricing_basis="Haiku 5.5 <=100k uncached request estimate; verify current billing", **usage)
-                        return found
-                    except (APIConnectionError, RateLimitError, InternalServerError) as error:
-                        observation.step("model_retry", {"attempt": attempt, "error": safe_error(error)})
-                        if attempt == 3:
-                            raise
-                        time.sleep(attempt)
+                # LiteLLM's token-count endpoint bypasses the router's retries.
+                count = client.with_options(max_retries=2).messages.count_tokens(**request).input_tokens
+                observation.step("count_request_tokens", {"input_tokens": count, "limit": self.settings.bursa_model_input_limit})
+                if count > self.settings.bursa_model_input_limit:
+                    raise ValueError(f"Investigator request has {count} input tokens; limit is {self.settings.bursa_model_input_limit}.")
+                answer = client.messages.with_raw_response.create(**request, max_tokens=4000)
+                response = answer.parse()
+            raw = response.model_dump(mode="json")
+            response_id = self.repository.artifact(self.assessment_id, "model_response", raw)
+            usage = response.usage.model_dump()
+            observation.step("model_response_received", {"response_artifact_id": response_id, "stop_reason": response.stop_reason, "usage": usage})
+            found = [{"name": b.name, "input": b.input} for b in response.content if b.type == "tool_use"]
+            observation.finish({"tool_calls": found, "response_artifact_id": response_id}, model=response.model, prompt_version=PROMPT_VERSION,
+                               **llm.gateway_cost(answer.headers), **usage)
+            return found
 
     def turn_local(self, content):
         request = llm.local_request(self.settings, SYSTEM, json.dumps(content, ensure_ascii=False, default=str), LOCAL_MAX_TOKENS,
                                     tools=llm.function_tools(tool_definitions()), tool_choice="required")
         with span(self.repository, self.assessment_id, "haiku_investigator_turn", {"prompt_version": PROMPT_VERSION, "request": request}, "model") as observation:
             with llm.gateway_errors(self.settings):
-                choice, usage, response_id = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request)
+                choice, usage, response_id, metadata = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request, PROMPT_VERSION)
             found = llm.tool_calls(choice.message)
-            observation.finish({"tool_calls": found, "response_artifact_id": response_id}, **llm.local_metadata(self.settings, usage, PROMPT_VERSION))
+            observation.finish({"tool_calls": found, "response_artifact_id": response_id}, **metadata)
             return found
 
 

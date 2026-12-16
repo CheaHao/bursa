@@ -11,7 +11,7 @@ import { ConsumerCase, PLAIN_STATUS, readable } from './ConsumerCase'
 import { ExtractionSummary, PagesView, ProgressBanner, ReviewView, SearchView, useEvidenceData } from './Views'
 import type { Evidence } from './evidence-types'
 import { ModelName, modelName } from './model'
-import type { Health } from './model'
+import type { GatewayAlert, Health, ModelCheck } from './model'
 
 type View = 'overview' | 'pages' | 'search' | 'review' | 'investigation' | 'ledger' | 'timeline' | 'trace'
 /** Consumer shows what is needed to reach and read a result; Admin shows everything (extraction, model work, traces, costs, hashes). */
@@ -38,6 +38,12 @@ const stages = [
 
 function label(value: string) { return value.replaceAll('_', ' ') }
 
+function alertText(alert: GatewayAlert) {
+  const used = alert.spend !== null && alert.max_budget !== null ? ` US$${alert.spend.toFixed(2)} of US$${alert.max_budget.toFixed(2)} used` : ''
+  return `${alert.message}:${used} (gateway key ${alert.key_alias ?? 'unknown'}, ${new Date(alert.received_at).toLocaleString()}). `
+    + 'Open the LiteLLM portal for the spend. To raise the budget, set BURSA_GATEWAY_BUDGET_USD in the .env file and restart the gateway.'
+}
+
 export function App() {
   const [assessments, setAssessments] = useState<Assessment[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -61,7 +67,29 @@ export function App() {
   const currentId = useRef<string | null>(null)
   currentId.current = selectedId
 
-  useEffect(() => { void request<Health>('/health').then(setHealth).catch(e => setError(e.message)) }, [])
+  useEffect(() => {
+    let disposed = false
+    let timer: number | undefined
+    async function refresh() {
+      try {
+        const next = await request<Health>('/health')
+        if (!disposed) setHealth(next)
+      } catch (e) { if (!disposed) setError((e as Error).message) }
+      finally { if (!disposed) timer = window.setTimeout(() => void refresh(), 5000) }
+    }
+    void refresh()
+    return () => { disposed = true; window.clearTimeout(timer) }
+  }, [])
+
+  // In Admin, ask the gateway once whether the selected model answers (a tiny request; a healthy answer is
+  // reused by the backend for five minutes), so a wrong key or a missing local model shows before a run.
+  const [modelCheck, setModelCheck] = useState<ModelCheck | null>(null)
+  useEffect(() => {
+    if (!admin || !health?.gateway_reachable || !health.model_calls_enabled || health.mode === 'mock') return
+    let disposed = false
+    void request<ModelCheck>('/gateway/model-check').then(c => { if (!disposed) setModelCheck(c) }).catch(() => undefined)
+    return () => { disposed = true }
+  }, [admin, health?.gateway_reachable, health?.model_calls_enabled, health?.mode, health?.model])
 
   useEffect(() => {
     let disposed = false
@@ -158,8 +186,8 @@ export function App() {
     ? [['overview', 'Overview', assessment?.status === 'ready_for_review' ? 'Action' : null], ['pages', 'Pages', gaps ? `${gaps} gaps` : null], ['search', 'Search', null],
        ['review', 'Model review', data.coverage?.run ? data.coverage.run.status : null],
        ['investigation', 'Investigation', assessment?.pending_review?.investigation ? sessionText(assessment.pending_review.investigation.status) : null],
-       ['ledger', 'Review & result', assessment?.status === 'ready_for_review' ? 'Decide' : assessment?.result?.calculation_version ? `v${assessment.result.calculation_version}` : null], ['timeline', 'Timeline & cost', null], ['trace', 'Trace', null]]
-    : [['overview', 'Overview', assessment?.status === 'ready_for_review' ? 'Action' : null], ['timeline', 'Timeline & cost', null], ['trace', 'Trace', null]]
+       ['ledger', 'Review & result', assessment?.status === 'ready_for_review' ? 'Decide' : assessment?.result?.calculation_version ? `v${assessment.result.calculation_version}` : null], ['timeline', 'Timeline', null], ['trace', 'Trace', null]]
+    : [['overview', 'Overview', assessment?.status === 'ready_for_review' ? 'Action' : null], ['timeline', 'Timeline', null], ['trace', 'Trace', null]]
   const shownViews = admin ? views : views.filter(([key]) => CONSUMER_VIEWS.has(key))
   const current: View = shownViews.some(([key]) => key === view) ? view : 'overview'
   const canRun = !!assessment && ['uploaded', 'interrupted', 'failed', 'needs_configuration'].includes(assessment.status)
@@ -218,7 +246,9 @@ export function App() {
           <button className={mode === 'admin' ? 'active' : ''} aria-pressed={mode === 'admin'} onClick={() => changeMode('admin')}>Admin</button>
         </div>
         {mockMode && <span className="status">Mock workflow</span>}
-        {admin && health && !mockMode && health.model_label && <span className="status" title={`BURSA_LLM_PROVIDER=${health.provider} in the .env file in the project root; calls go through the LiteLLM gateway at ${health.gateway_url}.`}>Model: {health.model_label}</span>}
+        {admin && health && !mockMode && health.model_label && <span className="status" title={`BURSA_LLM_PROVIDER=${health.provider} in the .env file in the project root; calls go through the LiteLLM gateway at ${health.gateway_url}.${modelCheck?.healthy ? ` The model answered the gateway's check at ${new Date(modelCheck.checked_at).toLocaleTimeString()}.` : ''}`}>Model: {health.model_label}{modelCheck?.healthy ? ' ✓' : ''}</span>}
+        {admin && modelCheck && !modelCheck.healthy && !mockMode && <span className="status needs_configuration" title={`${modelCheck.error ?? 'No answer.'} Fix it, then reload this page.`}>Model not answering</span>}
+        {admin && health?.gateway_alert && !mockMode && <a className="status needs_configuration" href={health.gateway_portal_url} target="_blank" rel="noreferrer" title={alertText(health.gateway_alert)}>Budget alert</a>}
         {admin && health && !health.model_calls_enabled && !mockMode && <span className="status needs_configuration" title="Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the gateway and the backend.">No API key</span>}
         {admin && health && health.gateway_reachable === false && !mockMode && <span className="status needs_configuration" title={`Start the gateway with .\\scripts\\start-gateway.ps1 (it should answer at ${health.gateway_url}), then reload this page.`}>Gateway offline</span>}
         {assessment && !creating && <a className="text-link" href={`/api/assessments/${assessment.id}/document`} target="_blank" rel="noreferrer">Original PDF ↗</a>}
@@ -242,7 +272,7 @@ export function App() {
         {current === 'review' && <ReviewView data={data} onOpenEvidence={openEvidence}/>}
         {current === 'ledger' && <LedgerView key={`ledger-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} admin={admin} onOpenEvidence={openEvidence}/>}
         {current === 'investigation' && <InvestigationView key={`inv-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenEvidence={openEvidence}/>}
-        {current === 'timeline' && <TimelineView key={`timeline-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenTrace={() => setView('trace')}/>}
+        {current === 'timeline' && <TimelineView key={`timeline-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} health={health} onOpenTrace={() => setView('trace')}/>}
         {current === 'trace' && <TraceInspector key={`traces-${assessment.id}`} assessmentId={assessment.id} status={assessment.status} onOpenPage={evidenceMode ? openPage : undefined}/>}
       </>}
     </main>

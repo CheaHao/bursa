@@ -10,7 +10,9 @@ export default defineConfig({
   webServer: [
     { command: `uv run --cache-dir .cache/uv --frozen python tests/e2e_seed.py data/e2e-review && ${backend}`, cwd: '..', url: `http://127.0.0.1:${apiPort}/health`,
       reuseExistingServer: false, timeout: 180000,
-      env: { BURSA_DATA_DIR: './data/e2e-review', BURSA_WORKFLOW_MODE: 'evidence', BURSA_EXTRACTION_BACKEND: 'native', BURSA_LLM_PROVIDER: 'haiku', ANTHROPIC_API_KEY: '' } },
+      // No gateway on port 9, whatever .env says: the Timeline's LiteLLM panel shows the gateway as stopped.
+      env: { BURSA_DATA_DIR: './data/e2e-review', BURSA_WORKFLOW_MODE: 'evidence', BURSA_EXTRACTION_BACKEND: 'native', BURSA_LLM_PROVIDER: 'haiku', ANTHROPIC_API_KEY: '',
+             BURSA_GATEWAY_URL: 'http://127.0.0.1:9' } },
     ui,
   ],
 })

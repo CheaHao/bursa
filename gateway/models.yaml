@@ -1,0 +1,54 @@
+# The models the gateway serves, its retries and each model's timeout (design decisions §14). Both gateway
+# configs include this file: litellm.config.yaml (with its database, in Docker) and litellm.basic.config.yaml.
+# The backend chooses the model with BURSA_LLM_PROVIDER (haiku | ollama) and BURSA_OLLAMA_MODEL, which must
+# be one of the model_name values below. The start script lets the backend's key use every model listed here.
+
+model_list:
+  # Haiku. The backend sends its Anthropic-format requests to /v1/messages; the gateway adds ANTHROPIC_API_KEY
+  # from its own environment.
+  - model_name: claude-haiku-5-5
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 300                    # seconds for one answer; the second check's long answer needs the most
+
+  # Local models on Ollama (pull them first: ollama pull qwen3.5:4b). The backend sends num_ctx
+  # (BURSA_OLLAMA_CONTEXT_TOKENS) and think: false with every request.
+  - model_name: qwen3.5:4b
+    litellm_params:
+      model: ollama_chat/qwen3.5:4b
+      api_base: os.environ/OLLAMA_API_BASE
+      keep_alive: 30m
+      timeout: 1800                   # a local model on a laptop can take many minutes for one answer
+    model_info:
+      supports_function_calling: true
+      health_check_max_tokens: 5      # the model check before a run: a few tokens, not a whole answer
+      health_check_timeout: 300       # includes loading the model into memory
+  - model_name: gemma4:12b
+    litellm_params:
+      model: ollama_chat/gemma4:12b
+      api_base: os.environ/OLLAMA_API_BASE
+      keep_alive: 30m
+      timeout: 1800
+    model_info:
+      supports_function_calling: true
+      health_check_max_tokens: 5
+      health_check_timeout: 300
+  - model_name: qwen3.8:27b
+    litellm_params:
+      model: ollama_chat/qwen3.8:27b
+      api_base: os.environ/OLLAMA_API_BASE
+      keep_alive: 30m
+      timeout: 1800
+    model_info:
+      supports_function_calling: true
+      health_check_max_tokens: 5
+      health_check_timeout: 300
+
+router_settings:
+  # A 429 or 5xx answer is sent again twice, a second apart at least, before the error reaches the app. One
+  # deployment per model and no fallbacks: a failed model is never replaced by another.
+  num_retries: 2
+  retry_after: 1
+  retry_policy:
+    TimeoutErrorRetries: 0            # a timed-out answer is not asked again: it would wait the whole timeout again

@@ -1,0 +1,12 @@
+# LiteLLM gateway without its database, used by .\scripts\start-gateway.ps1 when Docker is not running.
+# Same models, timeouts and retries (models.yaml) and the cost of each call; no request log or portal, no
+# backend key with a budget, no budget alerts. The backend then sends LITELLM_MASTER_KEY.
+include:
+  - models.yaml
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 1800
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

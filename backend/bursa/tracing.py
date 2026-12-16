@@ -32,10 +32,11 @@ def process_step(repository, name, data):
 
 
 class Span:
-    def __init__(self, repository, assessment_id, span_id):
+    def __init__(self, repository, assessment_id, span_id, name=None):
         self.repository = repository
         self.assessment_id = assessment_id
         self.id = span_id
+        self.name = name
         self.output = None
         self.metadata = {}
         self.status = "completed"
@@ -63,7 +64,7 @@ def span(repository, assessment_id, name, input_data, category="node"):
                 run_id, assessment_id, parent_id, name, category, now(),
                 f"{context.trace_id:032x}", f"{context.span_id:016x}", input_id, "{}",
             ))
-        item = Span(repository, assessment_id, run_id)
+        item = Span(repository, assessment_id, run_id, name)
         error = None
         try:
             yield item

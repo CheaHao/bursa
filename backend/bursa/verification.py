@@ -11,7 +11,6 @@ total income part becomes "needs your decision" instead. A failed check is recor
 workflow continues; the check is optional and never blocks review.
 """
 import json
-import time
 from contextlib import closing
 from typing import Literal
 
@@ -24,10 +23,6 @@ from bursa.policies import CLASSIFYING, POLICY_SET
 from bursa.tracing import safe_error, span
 
 PROMPT_VERSION = "verifier-v4"
-# USD per million input/output tokens, list prices for estimates only (Haiku: requests up to 100k tokens).
-PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2, 10), "claude-opus-5-5": (4, 20)}
-# Models that accept the API's server-side refusal fallback. Haiku 5.5 does not.
-FALLBACK_MODELS = ("claude-opus-5", "claude-sonnet-5-5", "claude-fable-5")
 EVIDENCE_CHARS = 1500
 LOCAL_MAX_TOKENS = 8000      # the answer's share of a local model's context
 # Tables are sent without their padding and separator rows, with more room (design decisions 11.19; Heineken
@@ -131,7 +126,8 @@ def total_income_check(store, assessment_id, run_id, live, facts):
 
 
 class ModelVerifier:
-    """One structured-output request. Transient API errors are retried twice."""
+    """One structured-output request, sent once; the gateway retries 429 and 5xx. A safety decline is recorded
+    as a failed check and the workflow continues: no other model is asked instead (design decisions §14)."""
 
     def __init__(self, settings, repository, assessment_id):
         self.settings, self.repository, self.assessment_id = settings, repository, assessment_id
@@ -139,55 +135,43 @@ class ModelVerifier:
     def check(self, content):
         if self.settings.local:
             return self.check_local(content)
-        from anthropic import APIConnectionError, InternalServerError, RateLimitError, transform_schema
+        from anthropic import transform_schema
         request = {"model": self.settings.bursa_verifier_model, "system": SYSTEM, "max_tokens": 16000,
                    "messages": [{"role": "user", "content": json.dumps(content, ensure_ascii=False, default=str)}],
                    "output_config": {"effort": self.settings.bursa_verifier_effort,
                                      "format": {"type": "json_schema", "schema": transform_schema(VerifierOutput)}}}
-        if self.settings.bursa_verifier_model.startswith(FALLBACK_MODELS):
-            # On a safety decline the API re-runs the request on a fallback model it chooses.
-            request |= {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
         with span(self.repository, self.assessment_id, "verifier_check", {"prompt_version": PROMPT_VERSION, "request": request}, "model") as observation:
             if not self.settings.anthropic_api_key:
                 observation.step("configuration_check", {"configured": False, "environment_variable": "ANTHROPIC_API_KEY"})
                 raise ModelNotConfigured("Set ANTHROPIC_API_KEY in the .env file in the project root, then restart the gateway and the backend and resume.")
-            client = llm.anthropic_client(self.settings, 300)
+            client = llm.anthropic_client(self.settings, llm.call_headers(observation, PROMPT_VERSION))
             with llm.gateway_errors(self.settings), closing(client):
-                for attempt in range(1, 4):
-                    try:
-                        response = client.beta.messages.create(**request)
-                        raw = response.model_dump(mode="json")
-                        response_id = self.repository.artifact(self.assessment_id, "model_response", raw)
-                        usage = response.usage.model_dump()
-                        observation.step("model_response_received", {"response_artifact_id": response_id, "stop_reason": response.stop_reason, "usage": usage, "model": response.model})
-                        if response.stop_reason == "refusal":
-                            raise ValueError("The second check was declined by the model's safety filter.")
-                        if response.stop_reason == "max_tokens":
-                            raise ValueError("The second check's answer was cut off.")
-                        text = next(b.text for b in response.content if b.type == "text")
-                        output = VerifierOutput.model_validate_json(text)
-                        price_in, price_out = PRICES.get(self.settings.bursa_verifier_model, (0, 0))
-                        estimate = (usage.get("input_tokens") or 0) * price_in / 1_000_000 + (usage.get("output_tokens") or 0) * price_out / 1_000_000
-                        observation.finish(output.model_dump(), model=response.model, prompt_version=PROMPT_VERSION, estimated_usd=estimate,
-                                           pricing_basis=f"{self.settings.bursa_verifier_model} list price estimate; verify current billing",
-                                           **{k: v for k, v in usage.items() if isinstance(v, (int, float))})
-                        return output
-                    except (APIConnectionError, RateLimitError, InternalServerError) as error:
-                        observation.step("model_retry", {"attempt": attempt, "error": safe_error(error)})
-                        if attempt == 3:
-                            raise
-                        time.sleep(attempt)
+                answer = client.messages.with_raw_response.create(**request)
+                response = answer.parse()
+            raw = response.model_dump(mode="json")
+            response_id = self.repository.artifact(self.assessment_id, "model_response", raw)
+            usage = response.usage.model_dump()
+            observation.step("model_response_received", {"response_artifact_id": response_id, "stop_reason": response.stop_reason, "usage": usage, "model": response.model})
+            if response.stop_reason == "refusal":
+                raise ValueError("The second check was declined by the model's safety filter.")
+            if response.stop_reason == "max_tokens":
+                raise ValueError("The second check's answer was cut off.")
+            text = next(b.text for b in response.content if b.type == "text")
+            output = VerifierOutput.model_validate_json(text)
+            observation.finish(output.model_dump(), model=response.model, prompt_version=PROMPT_VERSION, **llm.gateway_cost(answer.headers),
+                               **{k: v for k, v in usage.items() if isinstance(v, (int, float))})
+            return output
 
     def check_local(self, content):
         request = llm.local_request(self.settings, SYSTEM, json.dumps(content, ensure_ascii=False, default=str), LOCAL_MAX_TOKENS,
                                     response_format=llm.json_format(VerifierOutput))
         with span(self.repository, self.assessment_id, "verifier_check", {"prompt_version": PROMPT_VERSION, "request": request}, "model") as observation:
             with llm.gateway_errors(self.settings):
-                choice, usage, response_id = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request)
+                choice, usage, response_id, metadata = llm.complete_local(self.settings, self.repository, self.assessment_id, observation, request, PROMPT_VERSION)
             if choice.finish_reason == "length":
                 raise ValueError("The second check's answer was cut off.")
             output = VerifierOutput.model_validate_json(llm.json_text(choice.message.content))
-            observation.finish(output.model_dump(), **llm.local_metadata(self.settings, usage, PROMPT_VERSION))
+            observation.finish(output.model_dump(), **metadata)
             return output
 
 

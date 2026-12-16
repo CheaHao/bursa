@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test'
 
 test('upload, mock investigation, another review round and completion', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByText('Mock workflow', { exact: true })).toBeVisible()
+  // Health also probes gateway readiness; a stopped gateway can delay the initial response on Windows.
+  await expect(page.getByText('Mock workflow', { exact: true })).toBeVisible({ timeout: 15000 })
   const company = `Browser Test ${Date.now()}`
   await page.getByLabel('Company', { exact: true }).fill(company)
   await page.getByLabel('Financial year end').fill('2026-12-31')

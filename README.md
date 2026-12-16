@@ -18,7 +18,8 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -D
 Open three PowerShell terminals at the repository root:
 
 ```powershell
-# Terminal 1: the LiteLLM gateway that every model call goes through (first run installs it into .cache\gateway)
+# Terminal 1: the LiteLLM gateway that every model call goes through (first run installs it into .cache\gateway).
+# Start Docker Desktop first to get its database: the request log and portal, the backend's budget and alerts.
 .\scripts\start-gateway.ps1
 ```
 
@@ -34,16 +35,25 @@ Open three PowerShell terminals at the repository root:
 
 Open **http://127.0.0.1:5173**. The API is at http://127.0.0.1:8000, with interactive API documentation at `/docs`. Keep one backend process; multiple API workers sharing the same local files are unsupported. Stop servers with Ctrl+C. Do not enable Uvicorn reload while demonstrating restart recovery.
 
-The application defaults to **evidence mode**. Edit `.env` locally to configure `ANTHROPIC_API_KEY` for Haiku mapping/coverage, and `LITELLM_MASTER_KEY` (any value starting with `sk-`) for the gateway; never put keys in the frontend or repository. Relative data paths resolve from the repository root when using the startup scripts. `data/`, `.cache/` and secrets are ignored by Git.
+The application defaults to **evidence mode**. Edit `.env` locally to configure `ANTHROPIC_API_KEY` for Haiku mapping/coverage, `LITELLM_MASTER_KEY` (any value starting with `sk-`) for the gateway, and `BURSA_GATEWAY_KEY` (another `sk-` value you make up) for the backend's own key on the gateway; never put keys in the frontend or repository. Relative data paths resolve from the repository root when using the startup scripts. `data/`, `.cache/` and secrets are ignored by Git.
 
 ### Choosing the model: Haiku or a local model
 
-Every model call goes through the LiteLLM gateway (`gateway/litellm.config.yaml`). Choose the model in `.env`, then restart the backend:
+Every model call goes through the LiteLLM gateway; its models, timeouts and retries are in `gateway/models.yaml`. Choose the model in `.env`, then restart the backend:
 
-- `BURSA_LLM_PROVIDER=haiku` (the default): Claude Haiku 5.5, as before. The gateway forwards the requests unchanged through its Anthropic pass-through and holds `ANTHROPIC_API_KEY`.
-- `BURSA_LLM_PROVIDER=ollama`: a local model on [Ollama](https://ollama.com), with no API key and no charge. Start Ollama, pull the model (`ollama pull qwen3.5:4b`) and set `BURSA_OLLAMA_MODEL` to one of the models listed in the gateway config. `BURSA_OLLAMA_CONTEXT_TOKENS` (default 40960) is sent to Ollama with every request, because Ollama's own default is far smaller and cuts longer prompts without saying so.
+- `BURSA_LLM_PROVIDER=haiku` (the default): Claude Haiku 5.5, as before. The requests reach Anthropic unchanged through the gateway's Anthropic-format endpoint, and only the gateway holds `ANTHROPIC_API_KEY`.
+- `BURSA_LLM_PROVIDER=ollama`: a local model on [Ollama](https://ollama.com), with no API key and no charge. Start Ollama, pull the model (`ollama pull qwen3.5:4b`) and set `BURSA_OLLAMA_MODEL` to one of the models listed in `gateway/models.yaml`. `BURSA_OLLAMA_CONTEXT_TOKENS` (default 40960) is sent to Ollama with every request, because Ollama's own default is far smaller and cuts longer prompts without saying so.
 
-Admin shows the model in use at the top, and **Gateway offline** when the gateway does not answer. If the gateway or Ollama is not running, or the local model is not pulled or not listed in the gateway config, a run stops at **needs configuration** with what to do; do it and select **Resume workflow**. The gateway reads `.env` the way the backend does: a variable already set in your environment wins over `.env`. Each run records which model it used, so Timeline & cost shows Haiku calls with their estimated cost and local calls at US$0.
+Admin shows the model in use at the top, with a ✓ once the gateway has checked that the model answers (**Model not answering** otherwise), and **Gateway offline** when the gateway does not answer. If the gateway or Ollama is not running, the local model is not pulled or not listed in `gateway/models.yaml`, or the backend's budget is used up, a run stops at **needs configuration** with what to do; do it and select **Resume workflow**. The gateway reads `.env` the way the backend does: a variable already set in your environment wins over `.env`.
+
+### The gateway's portal, budget and request log
+
+LiteLLM is free and runs locally. With Docker Desktop running, the start script also starts the gateway's database (Postgres in Docker on port 5442, data in `.cache\gateway-db`) and registers `BURSA_GATEWAY_KEY` with a budget of `BURSA_GATEWAY_BUDGET_USD` (US$5 by default) per 30 days, an alert at 80%, request limits and the models in `gateway/models.yaml`. The gateway does the retries (twice on 429 and 5xx), applies each model's timeout, and works out the cost of each call.
+
+- **Portal:** http://127.0.0.1:4000/ui, user name `admin`, password `LITELLM_MASTER_KEY`. **Logs** lists every model call with its prompt, answer, tokens, cost and time; search for a report's ID to find its calls. **Usage** shows spend by model and by tag (`assessment:<id>`, `step:<name>`, `prompt:<version>`). **Virtual Keys** shows the backend key's budget and spend.
+- **Timeline** in Admin links to the portal's log rather than repeating it.
+- **Budget alerts:** at 80%, 85%, 95% and 100% of the budget, the gateway tells the backend, and Admin shows **Budget alert** on its next health refresh (every five seconds after the previous response). Invalid or non-finite amounts are rejected. When the budget is used up, runs stop at **needs configuration**: raise `BURSA_GATEWAY_BUDGET_USD`, restart the gateway, then resume.
+- **Without Docker** the gateway still serves every model, with retries, timeouts and cost, but without its log, portal, key, budget or alerts; leave `BURSA_GATEWAY_KEY` empty then. The start script says which features are off.
 
 Docling uses the downloaded local layout/table models in `.cache/docling`. OCR is deferred. If Docling cannot process the document, native-text fallback is retained with explicit warnings and partial page coverage. To test native extraction without model downloads, set `BURSA_EXTRACTION_BACKEND=native` in `.env` and restart. This explicitly selects a different extraction configuration, not a hidden model fallback.
 
@@ -58,7 +68,7 @@ The switch at the top right chooses how much is shown, and the browser remembers
   - **Questions:** the AI's open questions, rules to confirm, and checks to explain.
   - **Find in report:** search by word or number; a result is highlighted in the PDF.
 - **Admin** shows everything, as the steps below describe:
-  - the Overview, Pages, Search, Model review, Investigation, Review & result, Timeline & cost and Trace views;
+  - the Overview, Pages, Search, Model review, Investigation, Review & result, Timeline and Trace views;
   - the extraction details and the JSON dossier;
   - frozen versions with replay, and the decision history;
   - ledger revisions, evidence IDs and hashes, and selecting a source region on the PDF.
@@ -77,7 +87,7 @@ Both modes record the same decisions through the same API, so you can switch at 
    $env:PYTHONPATH = "backend"; .venv\Scripts\python.exe -m bursa.dossier verify path\to\dossier.json
    ```
 
-8. **Timeline & cost** shows every workflow run: its stages and timings, model calls with tokens and estimated cost, model and prompt versions, refused tool calls, the second check's verdicts and errors. **Trace** shows each step's full input, process and output.
+8. **Timeline** shows every workflow run: its stages and timings, investigator tool calls, refused tool calls, the second check's verdicts and errors, with a link to the model calls and their cost in the LiteLLM portal. **Trace** shows each step's full input, process and output.
 
 Re-running is cheap where nothing changed: an unchanged extraction and completed coverage batches are reused, and a restarted investigation re-runs saved tool calls without asking the model again. **Re-extract document** keeps old records, invalidates the current coverage and result, and moves the graph back to coverage.
 
@@ -111,7 +121,8 @@ The backend tests use scripted model substitutes or a fake HTTP transport and sp
 - a scripted investigation that follows a distant note;
 - the review ledger and the 5% threshold cases;
 - frozen calculations, replay, and the dossier and its offline check.
-- model calls through the gateway: Haiku's requests unchanged through the pass-through, and the local route's JSON answers, tool calls, size limits and errors.
+- model calls through the gateway: Haiku's requests unchanged on its Anthropic-format endpoint, the backend key, tags and cost, gateway-owned completion retries, SDK retries for Anthropic token counts (which bypass the gateway router), the budget and model-access errors, budget alerts and the model check, and the local route's JSON answers, tool calls, size limits and errors;
+- the start script's key registration, against a fake gateway.
 
 The pytest base directory is disposable test data, not application data.
 
@@ -135,8 +146,8 @@ Run the suites one at a time. Each starts its own servers with its own `data/e2e
 - **Group total income:** always built from reviewed audited parts. A company-stated screening total is only a cross-check.
 - **Model quality:** measured on one real report end to end (Heineken Malaysia FY2025, 13 investigation rounds) and on the coverage of one more (Bank Islam, first 137 pages). The second check uses the same model family as the investigator. Coverage has not been adjudicated across representative reports.
 - **Local models:** the local option is for running without an API key. It has only been checked on the 8-page synthetic report. There, `qwen3.5:4b` covered all 38 elements, but its proposed figures cited evidence that does not exist and were refused. Its quality on real reports is not measured. On this laptop (RTX 3060, 6 GB) a coverage batch takes about 2 minutes and an investigator turn about 30 seconds. A request larger than the context window (`BURSA_OLLAMA_CONTEXT_TOKENS`) is refused rather than cut.
-- **Gateway log:** LiteLLM 1.113.5 logs "Unable to prepare pass-through success logging" for each Haiku token count. It is LiteLLM's own spend logging; the requests succeed.
-- **Cost figures:** estimates from recorded token usage at list prices; check actual billing in the Anthropic Console.
+- **Cost figures:** the gateway's figure for each call, from LiteLLM's model price list; check actual billing in the Anthropic Console. Calls recorded before the gateway worked out costs were estimated at list prices.
+- **Gateway database:** needs Docker Desktop. Postgres listens on 127.0.0.1:5442 with a fixed local password; it is not exposed beyond this machine.
 - **Deployment:** a local, single-user application with one background worker and SQLite. There are no accounts, no access control and no deployment. Local hashes detect changed files, but this is not tamper-proof storage.
 - **Extraction issues:** design decisions §10.7 lists the known ones, such as near-duplicate lines and continuation headings.
 

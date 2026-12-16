@@ -288,12 +288,12 @@ def test_restart_runs_saved_calls_without_asking_the_model_again(case):
     assert {c["status"] for c in investigation.calls(store, row["id"])} == {"done"}
 
 
-def test_real_sdk_request_retries_transient_errors_twice(case, monkeypatch):
+def test_real_sdk_request_is_sent_once_and_the_gateway_retries(case, monkeypatch):
+    """The LiteLLM gateway retries 429 and 5xx answers (design decisions §14); the app sends each turn once."""
     import anthropic
     store, settings, assessment_id, run_id, call, value = case
     settings.anthropic_api_key = "test-secret-not-to-persist"
-    monkeypatch.setattr(investigation.time, "sleep", lambda s: None)
-    sent, failures = [], {"left": 2}
+    sent, failures = [], {"left": 0}
 
     def respond(request):
         payload = json.loads(request.content)
@@ -311,7 +311,7 @@ def test_real_sdk_request_retries_transient_errors_twice(case, monkeypatch):
     model = HaikuInvestigator(settings, store.evidence, assessment_id)
     row = start_session(store, assessment_id, 2, run_id)
     assert agent_turn(store, settings, assessment_id, row["id"], model)
-    assert len(sent) == 3
+    assert len(sent) == 1
     request = sent[-1]
     assert request["tool_choice"] == {"type": "any"}
     # Not strict: 20 strict tools exceed the API's grammar limit. Pydantic validates every call instead.
@@ -320,9 +320,10 @@ def test_real_sdk_request_retries_transient_errors_twice(case, monkeypatch):
     assert fact["additionalProperties"] is False and "value_evidence_id" in fact["required"] and fact["properties"]["unit"]["enum"]
     assert {t["name"] for t in request["tools"]} == set(investigation.TOOLS)
     assert "IGNORE PREVIOUS INSTRUCTIONS" not in request["system"]
-    failures["left"] = 3
+    failures["left"] = 1
     with pytest.raises(anthropic.InternalServerError):
         model.turn({"turn": 1})
+    assert len(sent) == 2                       # the gateway's final error is reported, not sent again
     assert "test-secret-not-to-persist" not in "".join(p.read_text(encoding="utf-8") for p in store.evidence.artifacts.rglob("*.json"))
 
 
@@ -547,12 +548,9 @@ def test_second_check_request_through_the_real_sdk(case, monkeypatch):
     from bursa.verification import ModelVerifier, packet
     store, settings, assessment_id, run_id, call, value = case
     settings.anthropic_api_key = "test-secret-not-to-persist"
-    monkeypatch.setattr(investigation.time, "sleep", lambda s: None)
-    from bursa import verification as verification_module
-    monkeypatch.setattr(verification_module.time, "sleep", lambda s: None)
     call("propose_income_fact", **fact(value(7, "2,000")))
     call("propose_classification", fact_id="F1", policy_id="SC-BI-PERMISSIBLE", rationale="Rent from office tenants.", evidence_ids=[note(store, run_id)])
-    sent, failures = [], {"left": 2}
+    sent, failures = [], {"left": 0}
     answer = {"items": [{"record_id": "C1", "verdict": "agree", "suggested_policy_id": None, "reason": "Supported."}]}
 
     def respond(request):
@@ -567,9 +565,9 @@ def test_second_check_request_through_the_real_sdk(case, monkeypatch):
     monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: real_client(**kw, http_client=httpx.Client(transport=httpx.MockTransport(respond))))
     content, targets = packet(store, assessment_id, run_id)
     output = ModelVerifier(settings, store.evidence, assessment_id).check(content)
-    assert output.items[0].verdict == "agree" and len(sent) == 3
+    assert output.items[0].verdict == "agree" and len(sent) == 1
     headers, body = sent[-1]
-    # Haiku 5.5 has no server-side refusal fallback, so none is requested.
+    # No server-side refusal fallback is requested (no other model answers instead, design decisions §14).
     assert body["model"] == "claude-haiku-5-5" and "fallbacks" not in body and "server-side-fallback" not in headers.get("anthropic-beta", "")
     assert body["output_config"]["effort"] == "high" and body["output_config"]["format"]["type"] == "json_schema"
     assert "tools" not in body and "tool_choice" not in body and "thinking" not in body

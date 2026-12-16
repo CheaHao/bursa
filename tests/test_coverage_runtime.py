@@ -108,7 +108,8 @@ def test_real_anthropic_sdk_contract_without_network_and_no_secrets_in_artifacts
             return httpx.Response(200,json={"input_tokens":1000})
         units = json.loads(payload["messages"][0]["content"])["units"]
         output = Reviewer().review(units).model_dump()
-        return httpx.Response(200,json={"id":"msg_test","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"tool_use","id":"tool_test","name":"record_coverage","input":output}],"stop_reason":"tool_use","stop_sequence":None,"usage":{"input_tokens":1000,"output_tokens":500}})
+        # The gateway adds its cost for the call (x-litellm-response-cost); the app records it as it is.
+        return httpx.Response(200,headers={"x-litellm-response-cost":"0.00035"},json={"id":"msg_test","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"tool_use","id":"tool_test","name":"record_coverage","input":output}],"stop_reason":"tool_use","stop_sequence":None,"usage":{"input_tokens":1000,"output_tokens":500}})
     real_client = anthropic.Anthropic
     monkeypatch.setattr(anthropic,"Anthropic",lambda **kwargs: real_client(**kwargs,http_client=httpx.Client(transport=httpx.MockTransport(respond))))
     run_coverage(store,settings,assessment_id,run_id)
@@ -117,7 +118,7 @@ def test_real_anthropic_sdk_contract_without_network_and_no_secrets_in_artifacts
     assert '"maxLength":' not in json.dumps(requests[1][1]["tools"][0]["input_schema"])
     trace = next(t for t in store.evidence.traces(assessment_id) if t["category"]=="model")
     assert trace["metadata"]["input_tokens"] == 1000
-    assert trace["metadata"]["estimated_usd"] > 0
+    assert trace["metadata"]["estimated_usd"] == 0.00035
     assert "test-secret-not-to-persist" not in ''.join(p.read_text(encoding='utf-8') for p in store.evidence.artifacts.rglob('*.json'))
 
 

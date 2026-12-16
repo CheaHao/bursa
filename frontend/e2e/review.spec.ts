@@ -8,6 +8,30 @@ const ISSUER = 'E2E review fixture'
 const d = (subject: string, action: string, rationale = '', extra: object = {}) => ({ subject, action, rationale, ...extra })
 const split = (...parts: [string, string][]) => parts.map(([policy_id, share]) => ({ policy_id, share }))
 
+test('Admin receives new budget alerts without reloading or repeating model checks', async ({ page, request }) => {
+  // Only the model probe is intercepted: receiving and persisting the webhook uses the real backend.
+  let probes = 0
+  await page.route('**/api/gateway/model-check', route => {
+    probes++
+    return route.fulfill({ json: { model: 'claude-haiku-5-5', healthy: true, error: null, checked_at: new Date().toISOString() } })
+  })
+  await page.route('**/api/health', async route => {
+    const response = await route.fetch()
+    const health = await response.json()
+    await route.fulfill({ json: { ...health, gateway_reachable: true, model_calls_enabled: true } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Admin', exact: true }).click()
+  await expect.poll(() => probes).toBeGreaterThan(0)
+  const initialProbes = probes
+  const sent = await request.post('/api/gateway/alerts', { data: {
+    event: 'budget_crossed', spend: 5, max_budget: 5, key_alias: 'bursa-backend',
+  } })
+  expect(sent.status()).toBe(204)
+  await expect(page.getByRole('link', { name: 'Budget alert', exact: true })).toHaveAttribute('title', /Budget used up/, { timeout: 15000 })
+  expect(probes).toBe(initialProbes)
+})
+
 test('review in the browser, accept, freeze, replay, timeline and dossier', async ({ page, request }) => {
   const list = await (await request.get('/api/assessments')).json()
   const seeded = list.find((a: { metadata: { issuer: string }; status: string }) => a.metadata.issuer === ISSUER && a.status === 'ready_for_review')
@@ -77,12 +101,16 @@ test('review in the browser, accept, freeze, replay, timeline and dossier', asyn
   await expect(page.getByText(/Ledger revision|Fingerprint|Frozen/)).toHaveCount(0)
   await page.screenshot({ path: 'test-results/review/m6-result-consumer.png', fullPage: true })
 
-  // Admin shows everything else; the choice is remembered after a reload.
+  // Admin shows everything else; the choice is remembered after a reload. A budget alert from the gateway
+  // (LiteLLM posts it to the backend) shows in the top bar.
   await page.getByRole('button', { name: 'Admin', exact: true }).click()
+  expect((await request.post('/api/gateway/alerts', { data: { event: 'threshold_crossed', event_message: 'Key Budget: 15% or less of budget remaining',
+    key_alias: 'bursa-backend', spend: 4.31, max_budget: 5 } })).status()).toBe(204)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Admin', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name: 'Budget alert' })).toHaveAttribute('title', /15% or less of budget remaining.*US\$4\.31 of US\$5\.00/)
   await page.getByRole('button', { name: new RegExp(ISSUER) }).first().click()
-  await expect(page.locator('.view-link')).toHaveText(['Overview', 'Pages', 'Search', /Model review/, 'Investigation', /Review & result/, 'Timeline & cost', 'Trace'])
+  await expect(page.locator('.view-link')).toHaveText(['Overview', 'Pages', 'Search', /Model review/, 'Investigation', /Review & result/, 'Timeline', 'Trace'])
   await expect(page.getByText('Extracted items')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Download dossier (JSON)' })).toBeVisible()
   await page.screenshot({ path: 'test-results/review/m6-result.png', fullPage: true })
@@ -92,9 +120,13 @@ test('review in the browser, accept, freeze, replay, timeline and dossier', asyn
   await page.locator('tr', { hasText: 'Accepted review' }).getByRole('button', { name: 'Replay' }).click()
   await expect(page.getByText('Identical result')).toBeVisible()
 
-  // The timeline shows both runs: up to the review, then the review and the calculation.
-  await page.locator('.view-link', { hasText: 'Timeline & cost' }).click()
-  await expect(page.getByRole('heading', { name: 'Timeline & cost' })).toBeVisible()
+  // The timeline shows both runs: up to the review, then the review and the calculation. Model calls, tokens
+  // and cost are in the LiteLLM portal, not repeated here.
+  await page.locator('.view-link', { hasText: 'Timeline' }).click()
+  await expect(page.getByRole('heading', { name: 'Timeline', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Model calls and cost' })).toBeVisible()
+  await expect(page.getByText('The model gateway is not running')).toBeVisible()
+  await expect(page.getByText(/Estimated cost|Model use by step/)).toHaveCount(0)
   await expect(page.locator('.tl-run')).toHaveCount(2)
   await expect(page.locator('.tl-run').nth(0).locator('.tl-seg')).toHaveText([/Ingest/, /Extract/, /Coverage/, /Investigate/, /Review/])
   await expect(page.locator('.tl-run').nth(1).locator('.tl-seg')).toHaveText([/Review/, /Calculate/])
