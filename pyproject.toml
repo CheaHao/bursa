@@ -15,6 +15,7 @@ dependencies = [
     "anthropic>=0.80,<1",
     "opentelemetry-sdk>=1.30,<2",
     "openai>=2,<3",
+    "httpx>=0.28,<1",
 ]
 
 [dependency-groups]

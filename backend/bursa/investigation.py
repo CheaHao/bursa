@@ -13,7 +13,7 @@ from contextlib import closing
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from bursa import llm
 from bursa.coverage import ModelNotConfigured
@@ -190,6 +190,13 @@ class ProposeIncomeFact(Strict):
     value_evidence_id: str
     evidence_ids: list[str] = Field(default_factory=list, max_length=10, description="Row label, column header, unit and scope evidence")
     rationale: str = Field(min_length=3, max_length=800)
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def ringgit_symbol(cls, value):
+        """RM is how reports print the ringgit: it is recorded as MYR, and the currency check still applies.
+        The 2026-12-16 live runs refused every figure Haiku gave as "RM". The tool's schema is unchanged."""
+        return "MYR" if isinstance(value, str) and value.strip().upper() == "RM" else value
 
 
 class ProposeClassification(Strict):

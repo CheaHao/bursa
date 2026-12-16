@@ -879,6 +879,7 @@ The cost per turn rose against round 5 (the reading log adds input), but the rou
    - A currency that is not shown is refused, and the message says which currencies the page does show.
    - The prompt says the currency is the one the report shows (RM is MYR), never one assumed from the company's name or parent.
    - Checked read-only on round 10's calls: every EUR figure on pages 74, 94, 112 and 113 is refused, and the same figures in MYR are accepted.
+   - Added 2026-12-16: "RM", as the report prints it, is recorded as MYR. On the 8-page synthetic report Haiku wrote "RM" for every figure, and the three-letter rule refused them all as invalid arguments, before the currency check could run. The tool's schema is unchanged, so Haiku's request is unchanged; the currency check still applies to the result.
    - Limit: a page that shows two currencies (such as page 104's currency-risk table) accepts either. The check catches a currency that is not there at all, not a wrong column.
 3. **A question is asked once while it is open.**
    - A question asks about its figures (`fact_ids`), its parts of group total income (`components`) and, if `about_disclosure`, the disclosure. A new question that asks only about things open questions already cover is refused, naming those questions and pointing to `update_question`.
@@ -1325,7 +1326,8 @@ Changed on 14 December 2026. The user found the Consumer views still messy, the 
 | Haiku | Anthropic SDK, the same requests as before | `/anthropic/v1/messages` (pass-through, no translation) | Strict tools, token counting, `effort` and betas reach Anthropic unchanged. The 13 tuned Heineken rounds stay valid. |
 | Local | OpenAI SDK, chat completions | `/v1/chat/completions` → `ollama_chat/<model>` | LiteLLM's best-supported route to Ollama. JSON-schema answers are constrained by Ollama's output grammar, and tool calls are native. Anthropic-format requests to Ollama would be translated twice, with known stop-reason quirks. |
 
-- The app sends only the gateway's key (`LITELLM_MASTER_KEY`). `ANTHROPIC_API_KEY` stays in the gateway's environment. Both are read from the same `.env` by `scripts/start-gateway.ps1`.
+- The app sends only the gateway's key (`LITELLM_MASTER_KEY`). Only the gateway sends `ANTHROPIC_API_KEY` to Anthropic; the backend still reads it, to tell whether Haiku is set up. Both read the same `.env`, the same way: `scripts/start-gateway.ps1` follows python-dotenv's rules (an inline ` # comment` is not part of the value; quotes are removed; a variable already set in the environment wins over `.env`), which is how the backend reads it through pydantic-settings. A test compares the two.
+- Error text written to traces has any `sk-…` key removed, the gateway's key included.
 - The gateway runs from its own environment (`.cache/gateway`, LiteLLM 1.113.5 pinned). It is not one of the app's dependencies. `uv tool run` was tried first; Windows blocked its throwaway environment twice ("access denied" on a cache rename).
 - **Kept on purpose:**
   - Class names (`HaikuReviewer`, `HaikuInvestigator`), which the tests patch.
@@ -1340,13 +1342,17 @@ Changed on 14 December 2026. The user found the Consumer views still messy, the 
   - The estimate alone could let a prompt through that Ollama then cuts. So an answer whose real prompt count is over the limit is not used: coverage splits the batch; other calls fail with a message naming the setting.
 - **Exact IDs:** coverage answers are limited to the batch's own unit and evidence IDs (a JSON-schema `enum`). In the first live run, `qwen3.5:4b` dropped `#part1` from all 38 unit IDs, so the existing check rightly used none of them. With the list, 38 of 38 were reviewed.
 - **Prompt:** the coverage prompt's last line asks for a JSON object instead of the tool (`coverage-map-v3+json`). The investigator and second-check prompts are unchanged.
-- **Tool calls:** the investigator's 20 tools are sent as function tools with `tool_choice: required`; the gateway drops it when Ollama cannot honour it. Arguments that are not a JSON object reach `execute()` under a key no tool accepts, so they are refused with a reason rather than crashing. A call written as JSON text (LiteLLM's fallback) is read too.
+- **Tool calls:** the investigator's 20 tools are sent as function tools with `tool_choice: required`; the gateway drops it when Ollama cannot honour it. Arguments that are not a JSON object reach `execute()` under a key no tool accepts, so they are refused with a reason rather than crashing. A call written as JSON text (LiteLLM's fallback, or OpenAI's own `{"function": {…}}` shape) is read too.
+- **Flat schemas:** `$ref`s are replaced by their definitions, keeping what sits beside a reference (a field's description). A self-referencing schema is refused with a clear error; none exists today.
 - **Cost and time:** local calls are recorded at US$0. Their token counts are recorded too.
 
 ### 14.3 Failures stop at "needs configuration"
 
-- **What stops a run:** the gateway not answering, the gateway refusing the key (401), or the gateway reporting that it cannot reach Ollama. The run stops at **needs configuration** with what to start, and **Resume workflow** continues it once fixed. Checked live: with the gateway stopped, a run stopped at coverage with the start hint; after starting the gateway, Resume took the same assessment to review.
-- **What does not:** a timeout is not treated as a stopped gateway. Local models can be slow, so the gateway allows 1,800 seconds.
+- **What stops a run:** each of these is fixed by starting something or changing a setting. The run stops at **needs configuration** with what to do, and **Resume workflow** continues it once fixed.
+  - The gateway not answering. Checked live: with the gateway stopped, a run stopped at coverage with the start hint; after starting the gateway, Resume took the same assessment to review.
+  - The gateway refusing the key (401).
+  - Local only: the gateway cannot reach Ollama; the gateway does not list `BURSA_OLLAMA_MODEL` (400 "Invalid model name"); Ollama has not pulled the model (404 "not found"). The messages say to start Ollama, to add the model to `gateway/litellm.config.yaml`, or to run `ollama pull <model>`. The gateway's wording for all three was checked live with LiteLLM 1.113.5.
+- **What does not:** a timeout is not treated as a stopped gateway. Local models can be slow, so the gateway allows 1,800 seconds (`BURSA_OLLAMA_TIMEOUT_SECONDS`), and a local call that runs past it is not retried: two more attempts would keep the run waiting up to 90 minutes.
 - **Admin:** shows **Model: …** and **Gateway offline** from `/health`.
 
 ### 14.4 Live checks (2026-12-16)
@@ -1357,7 +1363,7 @@ On the 8-page synthetic report, with separate data folders; the user's data was 
 | --- | --- |
 | Local, `qwen3.5:4b` | Coverage 38 of 38 (after §14.2's ID list), about 2 minutes. Investigator turns about 30 s each. Its proposed figures cited evidence IDs that do not exist, so the existing checks refused them. US$0. |
 | Haiku through the gateway | Every request returned 200 (5 token counts, 5 messages). Coverage 38 of 38, about US$0.011. The investigator wrote the currency as "RM" instead of "MYR" and was refused. |
-| Haiku direct, pre-change code (comparison) | Same: "RM" refused on every proposal, about US$0.013. This is model behaviour on this report, not the gateway. Not addressed here. |
+| Haiku direct, pre-change code (comparison) | Same: "RM" refused on every proposal, about US$0.013. This is model behaviour on this report, not the gateway. Since fixed: "RM" is recorded as MYR (§11.18). |
 | Haiku second check through the gateway | The runs above produced nothing for it to check, so it was run once on its own, on a seeded classification from the test fixtures: the beta messages route with `output_config` went through the pass-through and the check completed (1 checked, 1 changed). 3,207 input and 805 output tokens, about US$0.0007. |
 | Gateway up, Ollama not reachable | A second gateway pointed at a closed port: the backend stopped with "The gateway could not reach Ollama. Start Ollama …, then resume" (needs configuration). |
 | Start script, no API key, interrupted install | In a copy of the project whose gateway environment had no LiteLLM, with `ANTHROPIC_API_KEY` empty: the script installed LiteLLM and started the gateway with all four models. The local option needs no Anthropic key. |

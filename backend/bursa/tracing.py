@@ -16,8 +16,12 @@ _tracer = _provider.get_tracer("bursa.pipeline", "0.2.0")
 _parent = contextvars.ContextVar("bursa_parent_span", default=None)
 
 
+# Anthropic keys (sk-ant-…) and the gateway's key (LITELLM_MASTER_KEY, sk-…) never reach a trace.
+KEY = re.compile(r"\bsk-[A-Za-z0-9_-]{6,}")
+
+
 def safe_error(error):
-    return re.sub(r"sk-ant-[A-Za-z0-9_-]+", "[redacted]", f"{type(error).__name__}: {error}")[:2000]
+    return KEY.sub("[redacted]", f"{type(error).__name__}: {error}")[:2000]
 
 
 def process_step(repository, name, data):

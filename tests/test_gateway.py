@@ -371,6 +371,66 @@ def test_ollama_down_behind_the_gateway_needs_configuration(tmp_path, monkeypatc
         HaikuReviewer(settings, store.evidence, assessment_id).review([{"unit_id": "u1", "evidence_id": "e1", "kind": "paragraph", "text": "Revenue"}])
 
 
+def test_a_local_model_the_gateway_does_not_list_or_ollama_has_not_pulled_needs_configuration(tmp_path, monkeypatch):
+    """Both fixed by a setting or a command, so the run stops at needs configuration with what to do. The
+    messages are the gateway's own (LiteLLM 1.113.5, checked live)."""
+    store, settings, assessment_id = setup_report(tmp_path)
+    local(settings)
+    units = [{"unit_id": "u1", "evidence_id": "e1", "kind": "paragraph", "text": "Revenue"}]
+    not_listed = ("/chat/completions: Invalid model name passed in model=qwen3.5:4b. Call `/v1/models` to view available models for your key.")
+    fake_openai(monkeypatch, lambda request: httpx.Response(400, json={"error": {"message": not_listed, "type": "invalid_request_error", "code": "400"}}))
+    with pytest.raises(ModelNotConfigured, match=r"gateway/litellm\.config\.yaml"):
+        HaikuReviewer(settings, store.evidence, assessment_id).review(units)
+    not_pulled = ("litellm.NotFoundError: Ollama_chatException - {\"error\":\"model 'qwen3.5:4b' not found\"}\n\n"
+                  "LiteLLM: model group 'qwen3.5:4b' failed with the error above. No fallback was attempted.")
+    fake_openai(monkeypatch, lambda request: httpx.Response(404, json={"error": {"message": not_pulled, "type": "invalid_request_error", "code": "404"}}))
+    with pytest.raises(ModelNotConfigured, match=r"ollama pull qwen3\.5:4b"):
+        HaikuReviewer(settings, store.evidence, assessment_id).review(units)
+
+
+def test_a_local_timeout_is_not_retried_or_taken_for_a_stopped_gateway(tmp_path, monkeypatch):
+    """A local call that runs past BURSA_OLLAMA_TIMEOUT_SECONDS (30 minutes) fails once: retrying would keep
+    the run waiting up to 90 minutes, and a slow model is not a stopped gateway."""
+    store, settings, assessment_id = setup_report(tmp_path)
+    local(settings)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    attempts = []
+
+    def respond(request):
+        attempts.append(request.url.path)
+        raise httpx.ReadTimeout("timed out", request=request)
+    fake_openai(monkeypatch, respond)
+    with pytest.raises(openai.APITimeoutError):
+        HaikuReviewer(settings, store.evidence, assessment_id).review([{"unit_id": "u1", "evidence_id": "e1", "kind": "paragraph", "text": "Revenue"}])
+    assert len(attempts) == 1
+
+
+def test_error_text_never_carries_a_key():
+    from bursa.tracing import safe_error
+    text = safe_error(RuntimeError(f"401 for x-api-key {GATEWAY_KEY} / {ANTHROPIC_KEY} / sk-bursa-Ab3_dE-9fGh"))
+    assert GATEWAY_KEY not in text and ANTHROPIC_KEY not in text and "sk-bursa-Ab3_dE-9fGh" not in text and text.count("[redacted]") == 3
+
+
+def test_inlined_schemas_keep_what_sits_next_to_a_reference():
+    from pydantic import BaseModel, Field
+
+    class Inner(BaseModel):
+        page: int
+
+    class Outer(BaseModel):
+        inner: Inner = Field(description="The page the figure is on")
+    schema = llm.inline_refs(Outer.model_json_schema())
+    assert schema["properties"]["inner"]["description"] == "The page the figure is on"
+    assert schema["properties"]["inner"]["properties"] == {"page": {"title": "Page", "type": "integer"}}
+    assert "$ref" not in json.dumps(schema) and "$defs" not in json.dumps(schema)
+
+
+def test_tool_calls_written_as_text_in_openai_shape_are_read():
+    from types import SimpleNamespace
+    text = json.dumps({"tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "search_evidence", "arguments": json.dumps({"query": "revenue"})}}]})
+    assert llm.tool_calls(SimpleNamespace(tool_calls=None, content=text)) == [{"name": "search_evidence", "input": {"query": "revenue"}}]
+
+
 def test_health_reports_the_model_and_the_gateway(tmp_path):
     settings = Settings(bursa_data_dir=tmp_path, bursa_llm_provider="ollama", bursa_gateway_url="http://127.0.0.1:9", _env_file=None)
     with TestClient(create_app(settings)) as client:

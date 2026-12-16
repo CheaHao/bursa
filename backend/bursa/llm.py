@@ -64,9 +64,17 @@ def gateway_errors(settings):
                                  "which both the gateway and the backend read, and check ANTHROPIC_API_KEY there for Haiku. "
                                  "Restart the gateway and the backend, then resume.") from error
     except openai.APIStatusError as error:
-        if settings.local and error.status_code >= 500 and re.search(r"connect|refused", str(error), re.I) and re.search(r"ollama|11434", str(error), re.I):
+        # The gateway's own wording (LiteLLM 1.113.5, checked live). Each is fixed by starting something or by a setting.
+        text, model = str(error), settings.bursa_ollama_model
+        if settings.local and error.status_code >= 500 and re.search(r"connect|refused", text, re.I) and re.search(r"ollama|11434", text, re.I):
             raise ModelNotConfigured(f"The gateway could not reach Ollama. Start Ollama (the Ollama app, or ollama serve) with the model "
-                                     f"{settings.bursa_ollama_model} pulled, then resume.") from error
+                                     f"{model} pulled, then resume.") from error
+        if settings.local and error.status_code == 400 and "Invalid model name" in text:
+            raise ModelNotConfigured(f"The gateway does not list the model {model}. Add it to gateway/litellm.config.yaml (copy one of the "
+                                     "Ollama entries there) and restart the gateway, or set BURSA_OLLAMA_MODEL to a model listed there "
+                                     "and restart the backend; then resume.") from error
+        if settings.local and error.status_code == 404 and re.search(r"ollama", text, re.I) and re.search(r"not found", text, re.I):
+            raise ModelNotConfigured(f"Ollama does not have the model {model}. Pull it (ollama pull {model}), then resume.") from error
         raise
 
 
@@ -77,13 +85,18 @@ def inline_refs(schema):
     output grammar handle a flat schema more reliably than references."""
     definitions = schema.get("$defs", {})
 
-    def resolve(node):
+    def resolve(node, seen=()):
         if isinstance(node, dict):
             if "$ref" in node:
-                return resolve(definitions[node["$ref"].rsplit("/", 1)[-1]])
-            return {k: resolve(v) for k, v in node.items() if k != "$defs"}
+                name = node["$ref"].rsplit("/", 1)[-1]
+                if name in seen or name not in definitions:
+                    raise ValueError(f"Cannot inline {node['$ref']}: a local model needs a flat schema without self-references.")
+                # Keys beside the reference (a field's description) stay with the inlined definition.
+                beside = {k: resolve(v, seen) for k, v in node.items() if k != "$ref"}
+                return {**resolve(definitions[name], (*seen, name)), **beside}
+            return {k: resolve(v, seen) for k, v in node.items() if k != "$defs"}
         if isinstance(node, list):
-            return [resolve(v) for v in node]
+            return [resolve(v, seen) for v in node]
         return node
     return resolve(schema)
 
@@ -126,6 +139,8 @@ def complete_local(settings, repository, assessment_id, observation, request):
             try:
                 response = client.chat.completions.create(**request)
                 break
+            except openai.APITimeoutError:
+                raise          # the model is slow, not down: another attempt would wait BURSA_OLLAMA_TIMEOUT_SECONDS again
             except (openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError) as error:
                 observation.step("model_retry", {"attempt": attempt, "error": safe_error(error)})
                 if attempt == 3:
@@ -180,6 +195,8 @@ def tool_calls(message):
             continue
     items = data.get("tool_calls", [data]) if isinstance(data, dict) else data if isinstance(data, list) else []
     for item in items:
+        if isinstance(item, dict) and isinstance(item.get("function"), dict):
+            item = item["function"]          # OpenAI's own shape: {"type": "function", "function": {"name", "arguments"}}
         if isinstance(item, dict) and isinstance(item.get("name"), str):
             arguments = item.get("arguments", item.get("parameters", {}))
             if isinstance(arguments, str):

@@ -1023,6 +1023,16 @@ def test_a_figure_must_be_in_the_currency_the_report_shows(case):
     assert marks("EUR", "a €351 million plant") and marks("USD", "US$5") and not marks("SGD", "US$5") and marks("SGD", "S$5")
 
 
+def test_rm_is_read_as_myr(case):
+    """The 2026-12-16 live runs: Haiku wrote the report's own "RM" and every figure was refused as invalid
+    arguments. RM is the ringgit's symbol, so it is recorded as MYR; the currency check still applies."""
+    store, settings, assessment_id, run_id, call, value = case
+    assert call("propose_income_fact", **fact(value(7, "2,000"), currency=" rm "))["fact_id"] == "F1"
+    assert investigation.records(store, assessment_id, run_id, "income_fact")[0]["data"]["currency"] == "MYR"
+    # The tool's schema is unchanged, so Haiku's request is unchanged.
+    assert investigation.ProposeIncomeFact.model_json_schema()["properties"]["currency"] == {"maxLength": 3, "minLength": 3, "title": "Currency", "type": "string"}
+
+
 def test_a_question_is_asked_once_while_it_is_open(case):
     store, settings, assessment_id, run_id, call, value = case
     call("propose_income_fact", **fact(value(7, "2,000")))                                                     # F1, unclassified
