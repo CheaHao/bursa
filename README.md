@@ -152,6 +152,7 @@ Run the suites one at a time. Each starts its own servers with its own `data/e2e
 
 ## Project documentation
 
+- [How Bursa Screening works](docs/system-guide.md): the whole system in 25 diagrams, from upload to a frozen, re-checkable result, including the model gateway, the data model and the tests.
 - [Implementation plan](docs/implementation-plan.md): selected stack, graph/checkpoint behavior, ordered milestones, APIs and acceptance checks.
 - [Progress tracker](docs/progress.md): task checklists, milestone status, blockers, verification evidence and next action.
 - [Observability and evidence](docs/observability-and-evidence.md): per-node input/process/output, artifact integrity, coordinate provenance, coverage and inspection APIs.
