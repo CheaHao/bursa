@@ -45,7 +45,7 @@ svg .b{font-weight:600}svg .l{font:12.5px "Segoe UI",system-ui,sans-serif;fill:#
 svg .cellbox{fill:#fff;stroke:#9fb1c4}svg .cellbox.ctx{fill:#e3eefb}svg .cellbox.hit{fill:#e3eefb;stroke:#2f5d8a;stroke-width:2}
 svg .valuebox{fill:rgba(240,180,60,.35);stroke:#b7791f;stroke-width:2}
 .code{margin:14px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0f1722}
-.codehead{background:#16212f;padding:6px 12px;font-size:13px}.codehead a{color:#9cc3ec}
+.codehead{background:#16212f;padding:6px 12px;font-size:13px;color:#c9d6e3}.codehead a{color:#9cc3ec}
 pre{margin:0;padding:14px 16px;overflow-x:auto}pre code{background:none;color:#dbe5f0;font-size:13.5px;line-height:1.55;padding:0}
 .codenote{color:var(--muted);font-size:14px;margin-top:-4px}
 pre.tree{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 18px;overflow-x:auto;font:13.5px/1.6 Consolas,"Cascadia Mono",monospace;color:var(--ink);margin:14px 0}
@@ -60,7 +60,7 @@ details.qa summary{cursor:pointer;padding:10px 14px;font-weight:600}details.qa p
 @media print{nav{display:none}main{margin:0}details.qa{break-inside:avoid}}
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a>
-<nav aria-label="Contents"><p class="brand">Bursa Screening</p><p class="sub">Engineer's guide, top down</p><a href="#start"><span class="lv">Start</span><span>How to Use This Guide</span></a><a href="#problem"><span class="lv">Level 1</span><span>The Problem</span></a><a href="#context"><span class="lv">Level 2</span><span>System Context</span></a><a href="#architecture"><span class="lv">Level 3</span><span>Architecture</span></a><a href="#repo"><span class="lv">Level 3.1</span><span>The Repository</span></a><a href="#running"><span class="lv">Level 3.2</span><span>Running It</span></a><a href="#workflow"><span class="lv">Level 4</span><span>The Workflow</span></a><a href="#ingest"><span class="lv">Level 5.1</span><span>Upload and Node 1</span></a><a href="#extraction"><span class="lv">Level 5.2</span><span>Reading the PDF (Node 2)</span></a><a href="#coverage"><span class="lv">Level 5.3</span><span>Reviewing Every Part (Node 3)</span></a><a href="#agent"><span class="lv">Level 5.4</span><span>The Investigator Agent (Node 4)</span></a><a href="#second"><span class="lv">Level 5.5</span><span>The Second Check</span></a><a href="#review"><span class="lv">Level 5.6</span><span>Human Review and the Calculation (Nodes 5 and 6)</span></a><a href="#dossier"><span class="lv">Level 5.7</span><span>The Dossier</span></a><a href="#gateway"><span class="lv">Level 6.1</span><span>The Model Gateway (LiteLLM)</span></a><a href="#errors"><span class="lv">Level 6.2</span><span>Errors and Needs Configuration</span></a><a href="#observability"><span class="lv">Level 6.3</span><span>Tracing and Observability</span></a><a href="#data"><span class="lv">Level 6.4</span><span>Data Model</span></a><a href="#guardrails"><span class="lv">Level 6.5</span><span>Guardrails</span></a><a href="#frontend"><span class="lv">Level 6.6</span><span>The Web Interface</span></a><a href="#testing"><span class="lv">Level 6.7</span><span>Testing</span></a><a href="#agentic"><span class="lv">Level 6.8</span><span>The Agentic Design, Concept by Concept</span></a><a href="#functions"><span class="lv">Level 7</span><span>Function Level</span></a><a href="#decisions"><span class="lv">Level 8</span><span>Design Decisions</span></a><a href="#lessons"><span class="lv">Level 9</span><span>Lessons from 13 Live Runs</span></a><a href="#limits"><span class="lv">Level 10</span><span>Limits, Numbers and Next Steps</span></a><a href="#practice"><span class="lv">Level 11</span><span>Interview Practice</span></a><a href="#glossary"><span class="lv">Reference</span><span>Glossary</span></a></nav>
+<nav aria-label="Contents"><p class="brand">Bursa Screening</p><p class="sub">Engineer's guide, top down</p><a href="#start"><span class="lv">Start</span><span>How to Use This Guide</span></a><a href="#problem"><span class="lv">Level 1</span><span>The Problem</span></a><a href="#context"><span class="lv">Level 2</span><span>System Context</span></a><a href="#architecture"><span class="lv">Level 3</span><span>Architecture</span></a><a href="#repo"><span class="lv">Level 3.1</span><span>The Repository</span></a><a href="#running"><span class="lv">Level 3.2</span><span>Running It</span></a><a href="#workflow"><span class="lv">Level 4</span><span>The Workflow</span></a><a href="#state"><span class="lv">Level 4.1</span><span>Stateful Execution</span></a><a href="#nodes"><span class="lv">Level 4.2</span><span>The Nodes, Line by Line</span></a><a href="#walkthrough"><span class="lv">Level 4.3</span><span>The Whole Run, Step by Step</span></a><a href="#ingest"><span class="lv">Level 5.1</span><span>Upload and Node 1</span></a><a href="#extraction"><span class="lv">Level 5.2</span><span>Reading the PDF (Node 2)</span></a><a href="#coverage"><span class="lv">Level 5.3</span><span>Reviewing Every Part (Node 3)</span></a><a href="#agent"><span class="lv">Level 5.4</span><span>The Investigator Agent (Node 4)</span></a><a href="#second"><span class="lv">Level 5.5</span><span>The Second Check</span></a><a href="#review"><span class="lv">Level 5.6</span><span>Human Review and the Calculation (Nodes 5 and 6)</span></a><a href="#dossier"><span class="lv">Level 5.7</span><span>The Dossier</span></a><a href="#gateway"><span class="lv">Level 6.1</span><span>The Model Gateway (LiteLLM)</span></a><a href="#errors"><span class="lv">Level 6.2</span><span>Errors and Needs Configuration</span></a><a href="#observability"><span class="lv">Level 6.3</span><span>Tracing and Observability</span></a><a href="#data"><span class="lv">Level 6.4</span><span>Data Model</span></a><a href="#guardrails"><span class="lv">Level 6.5</span><span>Guardrails</span></a><a href="#frontend"><span class="lv">Level 6.6</span><span>The Web Interface</span></a><a href="#testing"><span class="lv">Level 6.7</span><span>Testing</span></a><a href="#agentic"><span class="lv">Level 6.8</span><span>The Agentic Design, Concept by Concept</span></a><a href="#rag"><span class="lv">Level 6.9</span><span>Retrieval</span></a><a href="#functions"><span class="lv">Level 7</span><span>Function Level</span></a><a href="#decisions"><span class="lv">Level 8</span><span>Design Decisions</span></a><a href="#lessons"><span class="lv">Level 9</span><span>Lessons from 13 Live Runs</span></a><a href="#limits"><span class="lv">Level 10</span><span>Limits, Numbers and Next Steps</span></a><a href="#flaws"><span class="lv">Level 10.1</span><span>Known Design Flaws</span></a><a href="#practice"><span class="lv">Level 11</span><span>Interview Practice</span></a><a href="#glossary"><span class="lv">Reference</span><span>Glossary</span></a><a href="#qa"><span class="lv">Reference</span><span>Q&amp;amp;A</span></a></nav>
 <main id="main"><header class="top"><h1>Bursa Screening: Engineer's Guide</h1>
 <p>From the business problem down to the functions, with the design decisions and interview practice.</p>
 <p>Written 17 December 2026 at commit 4656791. Code links point to the GitHub repository.</p></header>
@@ -71,7 +71,7 @@ stage, and finally the important functions in the code. Every level adds detail 
 Level 8 lists every important design decision with the alternatives that were rejected. Screenshots of the real app and the LiteLLM portal, taken on the Heineken Malaysia FY2025 report, sit next to the stages they
 show; select one to open it full size. If you can explain the diagrams in Levels 2 to 6 from
 memory, and answer the questions in Level 11 without looking, you know the project.</p>
-<div class="tw"><table class=""><thead><tr><th>Level</th><th>What you learn</th><th>Time</th></tr></thead><tbody><tr><td>1 The problem</td><td>Shariah screening, the 5% rule, why a PDF makes it hard</td><td>10 min</td></tr><tr><td>2 System context</td><td>Who uses it, what runs where, the four rules</td><td>5 min</td></tr><tr><td>3 Architecture</td><td>Modules, layers and the technology choices</td><td>10 min</td></tr><tr><td>3.1 Folder structure</td><td>Every folder and file, what a run creates, where to change things</td><td>10 min</td></tr><tr><td>3.2 Running it</td><td>Setup, the three start scripts, configuration, the 33 API routes, tests</td><td>10 min</td></tr><tr><td>4 Workflow</td><td>The six-node graph, statuses, one request end to end, restart</td><td>15 min</td></tr><tr><td>5 Stages</td><td>Each node in depth: extraction, coverage, the agent, the second check, review, calculation, dossier</td><td>45 min</td></tr><tr><td>6 Cross-cutting</td><td>Model gateway, errors, tracing, data model, guardrails, interface, tests</td><td>30 min</td></tr><tr><td>6.8 Agentic design</td><td>The project concept by concept: tools, loop, context, memory, planning, evaluation; patterns used and not</td><td>20 min</td></tr><tr><td>7 Function level</td><td>The key functions, with the real code</td><td>30 min</td></tr><tr><td>8 Design decisions</td><td>Every major choice, the alternatives and why</td><td>20 min</td></tr><tr><td>9 Lessons from live runs</td><td>What went wrong in 13 real runs and what changed</td><td>15 min</td></tr><tr><td>10 Limits and numbers</td><td>What it cannot do yet, measured results</td><td>5 min</td></tr><tr><td>11 Interview practice</td><td>Questions with model answers</td><td>as long as it takes</td></tr></tbody></table></div>
+<div class="tw"><table class=""><thead><tr><th>Level</th><th>What you learn</th><th>Time</th></tr></thead><tbody><tr><td>1 The problem</td><td>Shariah screening, the 5% rule, why a PDF makes it hard</td><td>10 min</td></tr><tr><td>2 System context</td><td>Who uses it, what runs where, the four rules</td><td>5 min</td></tr><tr><td>3 Architecture</td><td>Modules, layers and the technology choices</td><td>10 min</td></tr><tr><td>3.1 Folder structure</td><td>Every folder and file, what a run creates, where to change things</td><td>10 min</td></tr><tr><td>3.2 Running it</td><td>Setup, the three start scripts, configuration, the 33 API routes, tests</td><td>10 min</td></tr><tr><td>4 Workflow</td><td>The six-node graph, statuses, one request end to end, restart</td><td>15 min</td></tr><tr><td>4.1 Stateful execution</td><td>In plain words first, then checkpoints, pausing for a person, resume after a crash, why nothing runs twice, and a code map</td><td>20 min</td></tr><tr><td>4.2 The nodes, line by line</td><td>Each node's code with what every line does and where the real work happens</td><td>30 min</td></tr><tr><td>4.3 The whole run, step by step</td><td>62 numbered steps from the Run button to completed, through every function called</td><td>20 min</td></tr><tr><td>5 Stages</td><td>Each node in depth: extraction, coverage, the agent, the second check, review, calculation, dossier</td><td>45 min</td></tr><tr><td>6 Cross-cutting</td><td>Model gateway, errors, tracing, data model, guardrails, interface, tests</td><td>30 min</td></tr><tr><td>6.8 Agentic design</td><td>The project concept by concept: tools, loop, context, memory, planning, evaluation; patterns used and not</td><td>20 min</td></tr><tr><td>6.9 Retrieval: RAG and what we do instead</td><td>Why keyword search and agentic navigation, not vector RAG; the legal-RAG comparison; how tool use is kept correct</td><td>15 min</td></tr><tr><td>7 Function level</td><td>The key functions, with the real code</td><td>30 min</td></tr><tr><td>8 Design decisions</td><td>Every major choice, the alternatives and why</td><td>20 min</td></tr><tr><td>9 Lessons from live runs</td><td>What went wrong in 13 real runs and what changed</td><td>15 min</td></tr><tr><td>10 Limits and numbers</td><td>What it cannot do yet, measured results</td><td>5 min</td></tr><tr><td>10.1 Known design flaws</td><td>Where the design can still give a wrong result, why a false pass is the worst one, and the fixes</td><td>15 min</td></tr><tr><td>11 Interview practice</td><td>Questions with model answers</td><td>as long as it takes</td></tr></tbody></table></div>
 <h3>Interviewing for an agentic AI engineer role</h3>
 <p>Interviewers for agentic roles will push hardest on the agent and how it is controlled. If time is short, read these first: <a href="#agent">5.4
 The investigator agent</a>, <a href="#agentic">6.8 Agentic design</a>, <a href="#guardrails">6.5 Guardrails</a>, <a href="#lessons">9 Lessons from
@@ -264,10 +264,652 @@ deliberate: a node that is restarted reads what it needs from the database, so i
 <li><strong>Optimistic concurrency.</strong> Accepting carries the ledger revision the reviewer saw. If the ledger changed since (another tab), it is refused with HTTP 409.</li>
 </ul>
 <h3>Restart and Resume</h3>
-<figure><div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 488" role="img" aria-labelledby="restart-t restart-d"><title id="restart-t">Restart and Resume</title><desc id="restart-d">At startup running assessments become interrupted. Resume loads the checkpoint and continues the next node, reusing stored work.</desc><defs><marker id="restart-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4d6f96"/></marker></defs><rect class="node" x="5" y="16" width="190" height="56" rx="7"/><text class="t" x="100" y="39" text-anchor="middle">Backend start</text><text class="s" x="100" y="59" text-anchor="middle">Runtime()</text><path class="edge dashed" d="M100.0 72 V478"/><rect class="node" x="305" y="16" width="190" height="56" rx="7"/><text class="t" x="400" y="39" text-anchor="middle">SQLite</text><text class="s" x="400" y="59" text-anchor="middle">application</text><path class="edge dashed" d="M400.0 72 V478"/><rect class="node" x="605" y="16" width="190" height="56" rx="7"/><text class="t" x="700" y="39" text-anchor="middle">Checkpoints</text><text class="s" x="700" y="59" text-anchor="middle">LangGraph</text><path class="edge dashed" d="M700.0 72 V478"/><rect class="person" x="905" y="16" width="190" height="56" rx="7"/><text class="t" x="1000" y="48" text-anchor="middle">Person</text><path class="edge dashed" d="M1000.0 72 V478"/><path class="edge" d="M106.0 110 H394.0" marker-end="url(#restart-a)"/><text class="l" x="250" y="102" text-anchor="middle">recover(): running → interrupted; close open traces</text><rect class="note" x="30" y="138" width="740" height="30" rx="5"/><text class="s" x="400" y="156" text-anchor="middle">nothing restarts on its own</text><path class="edge" d="M994.0 210 H106.0" marker-end="url(#restart-a)"/><text class="l" x="550" y="202" text-anchor="middle">Resume (POST /run)</text><path class="edge" d="M106.0 260 H694.0" marker-end="url(#restart-a)"/><text class="l" x="400" y="252" text-anchor="middle">get_state(thread_id = assessment id)</text><path class="edge dashed" d="M694.0 310 H106.0" marker-end="url(#restart-a)"/><text class="l" x="400" y="302" text-anchor="middle">next node + saved state</text><path class="edge" d="M106.0 360 H694.0" marker-end="url(#restart-a)"/><text class="l" x="400" y="352" text-anchor="middle">invoke(None): continue that node</text><rect class="note" x="30" y="388" width="440" height="48" rx="5"/><text class="s" x="250" y="406" text-anchor="middle">extraction and finished batches reused (fingerprints, hashes);</text><text class="s" x="250" y="424" text-anchor="middle">pending tool calls run without asking the model</text></svg></div><figcaption>Nothing restarts automatically; Resume continues from the checkpoint.</figcaption></figure>
-<p>Resume is cheap because every stage reuses stored work: an extraction with the same fingerprint, coverage batches with the same input hash,
+<p>The full picture of checkpoints, pauses and restarts is in <a href="#state">4.1 Stateful execution</a>. In short, resume is cheap because every stage reuses stored work: an extraction with the same fingerprint, coverage batches with the same input hash,
 and tool calls that were stored before the stop (they run without asking the model again).</p>
 <aside class="ask"><strong>An interviewer may ask:</strong> What happens if the backend crashes in the middle of the investigation? &mdash; At the next start, <code>Store.recover()</code> marks the assessment interrupted and closes its open traces. Resume reloads the LangGraph checkpoint. The agent node reads the session from SQLite; pending tool calls run without a new model call, so no work or money is lost.</aside>
+</section><section id="state"><span class="lvtag">Level 4.1</span><h2>Stateful Execution: Checkpoints, Pauses and Resume</h2>
+<p>A run is long and is not continuous. Reading the Heineken PDF and reviewing it took 30 minutes. Then the run waits for a person, for minutes or for days.
+Meanwhile the backend can be stopped, the gateway can go down, or the budget can run out. <em>Stateful</em> here means three things:</p>
+<ul>
+<li><strong>It knows where it is.</strong> After a stop, Resume continues from the last finished step, not from the start.</li>
+<li><strong>It never repeats paid work.</strong> A model call that already succeeded is not made again.</li>
+<li><strong>It never applies something twice.</strong> A review decision or a tool call takes effect exactly once, even if it is retried.</li>
+</ul>
+<p>No part of a run lives only in memory. If the process dies at any line, everything it needs to continue is on disk.</p>
+
+<h3>In plain words: a game with save points</h3>
+<p>Without saved state, any stop means starting from scratch: reading the PDF again for 15 minutes and paying for every model call again.
+The app avoids that the way a video game does.</p>
+<div class="tw"><table class=""><thead><tr><th>In a video game</th><th>In this app</th></tr></thead><tbody><tr><td>A save point after each level</td><td>A <strong>checkpoint</strong> after each of the 6 nodes (<code>checkpoints.sqlite3</code>)</td></tr><tr><td>Your inventory and quest log</td><td>The <strong>application database</strong>: extracted items, finished batches, tool calls, your decisions (<code>application.sqlite3</code>)</td></tr><tr><td>The game crashes; you load the save</td><td>The backend restarts; you press <strong>Resume</strong></td></tr><tr><td>A cutscene that waits until you press a button</td><td><strong>Node 5, human review</strong>: the run waits until you decide</td></tr></tbody></table></div>
+<p>The save point records only <em>which level you are on</em>. The quest log records <em>everything you have collected</em>. Both are on disk, so closing
+the program loses nothing.</p>
+<h4>A real run, step by step (Heineken, after the reset)</h4>
+<ol>
+<li><strong>Run is pressed.</strong> <code>Runtime._submit</code> sets the status to <code>running</code> and hands the job to the worker thread.</li>
+<li><strong>Node 1 finishes:</strong> save point 1 is written.</li>
+<li><strong>Node 2 (reading the PDF) finishes:</strong> save point 2 is written; the extracted items are in the database.</li>
+<li><strong>Node 3 (coverage) starts.</strong> Batches 1&ndash;23 succeed; each answer is stored in the database as it arrives.</li>
+<li><strong>Batch 24 fails</strong>: Haiku answered one heading twice with two different labels, so the batch is rejected. Node 3 stopped half-way, so there is
+<em>no</em> save point 3. The status becomes <code>failed</code>.</li>
+<li><strong>Resume is pressed.</strong> The runtime loads the save: the last finished node was 2, so the next is node 3. Node 3 starts again, but first checks the
+database: batches 1&ndash;23 are already done with the same input, so they are reused. <strong>Only batch 24 onward goes to the model.</strong> The PDF is not read
+again and the first 23 batches are not paid for again.</li>
+<li><strong>Node 5 pauses.</strong> The app writes a save point marked "waiting for a person" and sets <code>ready_for_review</code>. Nothing is running and no
+thread is waiting; everything could be shut down for a week.</li>
+<li><strong>Accept is clicked.</strong> The decision is saved in the database <em>first</em>, then the save point is loaded and the run continues to node 6.
+If the backend died right after the click, the decision is still saved; Resume picks it up and applies it once.</li>
+</ol>
+<h4>The three promises, one line each</h4>
+<ul>
+<li><strong>Remembers where it is:</strong> a save point after each node (LangGraph does this by itself).</li>
+<li><strong>Never pays twice:</strong> each finished piece of work (extraction, batch, tool call) is stored under a fixed key; a repeat finds it and reuses it.</li>
+<li><strong>Never applies anything twice:</strong> every decision and tool call has a unique ID; sending it again does nothing.</li>
+</ul>
+<aside class="tip"><strong>Say it like this:</strong> <em>Every node is checkpointed, and every piece of work inside a node is stored under a unique key, so after any crash Resume continues from the last finished step and reuses what is done: nothing is paid for or applied twice. The human-review pause is just another checkpoint, so the app can wait days for a person with nothing running.</em></aside>
+
+<h3>Three layers of state</h3>
+<figure><div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 330" role="img" aria-labelledby="state_layers-t state_layers-d"><title id="state_layers-t">Where the state of a run is kept</title><desc id="state_layers-d">Three layers. The LangGraph checkpoint says where the run is. The application database says what has been done. Hashed files keep the inputs and outputs as evidence. Nothing a run needs lives only in memory.</desc><defs><marker id="state_layers-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4d6f96"/></marker></defs><rect class="layer" x="20" y="20" width="1060" height="86" rx="9"/><text class="g" x="36" y="68" text-anchor="start">Where the run is</text><rect class="data" x="250" y="32" width="401" height="62" rx="7"/><text class="t" x="450.5" y="49" text-anchor="middle">data/checkpoints.sqlite3</text><text class="s" x="450.5" y="69" text-anchor="middle">LangGraph SqliteSaver; thread ID = assessment ID</text><text class="s" x="450.5" y="87" text-anchor="middle">small AssessmentState: IDs, round, flags</text><rect class="node" x="663" y="32" width="401" height="62" rx="7"/><text class="t" x="863.5" y="49" text-anchor="middle">Written</text><text class="s" x="863.5" y="69" text-anchor="middle">after every node of the outer graph,</text><text class="s" x="863.5" y="87" text-anchor="middle">and when node 5 pauses at interrupt()</text><rect class="layer" x="20" y="120" width="1060" height="86" rx="9"/><text class="g" x="36" y="168" text-anchor="start">What has been done</text><rect class="data" x="250" y="132" width="263.333" height="62" rx="7"/><text class="t" x="381.667" y="149" text-anchor="middle">Stage work</text><text class="s" x="381.667" y="169" text-anchor="middle">extraction runs, coverage</text><text class="s" x="381.667" y="187" text-anchor="middle">runs and batches</text><rect class="data" x="525.333" y="132" width="263.333" height="62" rx="7"/><text class="t" x="657" y="149" text-anchor="middle">Agent work</text><text class="s" x="657" y="169" text-anchor="middle">sessions, every tool call</text><text class="s" x="657" y="187" text-anchor="middle">(inv_calls), proposals</text><rect class="data" x="800.667" y="132" width="263.333" height="62" rx="7"/><text class="t" x="932.333" y="149" text-anchor="middle">Human work</text><text class="s" x="932.333" y="169" text-anchor="middle">review submissions,</text><text class="s" x="932.333" y="187" text-anchor="middle">ledger rows, calculations</text><rect class="layer" x="20" y="220" width="1060" height="86" rx="9"/><text class="g" x="36" y="268" text-anchor="start">Evidence files</text><rect class="data" x="250" y="232" width="401" height="62" rx="7"/><text class="t" x="450.5" y="258" text-anchor="middle">data/documents</text><text class="s" x="450.5" y="278" text-anchor="middle">the original PDF</text><rect class="data" x="663" y="232" width="401" height="62" rx="7"/><text class="t" x="863.5" y="249" text-anchor="middle">data/artifacts</text><text class="s" x="863.5" y="269" text-anchor="middle">hashed JSON: model requests</text><text class="s" x="863.5" y="287" text-anchor="middle">and answers, inputs, outputs</text></svg></div><figcaption>The checkpoint says where the run is; the application database says what was done; the files are the evidence.</figcaption></figure>
+<div class="tw"><table class=""><thead><tr><th>Layer</th><th>Where</th><th>What it holds</th><th>Who writes it</th></tr></thead><tbody><tr><td>Checkpoint</td><td><code>data/checkpoints.sqlite3</code></td><td>The graph position (next node, pending interrupt) and <code>AssessmentState</code>: assessment ID, review round, run IDs, a few flags.</td><td>LangGraph's <code>SqliteSaver</code>, automatically</td></tr><tr><td>Application data</td><td><code>data/application.sqlite3</code></td><td>Everything with meaning: extraction and coverage runs, batches, agent sessions and tool calls, proposals, reviews, the ledger, calculations, traces.</td><td>The app's own code</td></tr><tr><td>Files</td><td><code>data/documents</code>, <code>data/artifacts</code></td><td>The original PDF and hashed JSON: every model request and answer, every input and output of a step.</td><td>The app's own code</td></tr></tbody></table></div>
+<p>The checkpoint is kept deliberately small. Nodes pass IDs, not data. A node that is run again reads what it needs from the application database. So the
+checkpoint never holds a large copy of evidence that could disagree with the database.</p>
+
+<h3>The checkpoint: what LangGraph does for you</h3>
+<ul>
+<li><strong>Thread = assessment.</strong> Every call uses <code>{"configurable": {"thread_id": assessment_id}}</code>. Each report has its own history of checkpoints.</li>
+<li><strong>When it is written.</strong> After every node of the outer graph finishes, and when node 5 pauses. A node that was cut off half-way has no checkpoint; it runs again from its start.</li>
+<li><strong>How a run continues.</strong> <code>Runtime._execute_graph</code> reads <code>graph.get_state(config)</code> and picks one of four cases:</li>
+</ul>
+<div class="tw"><table class=""><thead><tr><th>What get_state shows</th><th>Meaning</th><th>What the runtime does</th></tr></thead><tbody><tr><td>No values</td><td>Never run</td><td><code>invoke({assessment_id, review_round: 1, ...})</code>: start at node 1</td></tr><tr><td>A next node, no interrupt</td><td>Stopped part-way (crash, failure, needs configuration)</td><td><code>invoke(None)</code>: LangGraph runs the next node from the saved state</td></tr><tr><td>A pending interrupt and a saved decision</td><td>Paused at node 5, the reviewer has decided</td><td><code>invoke(Command(resume=decision))</code></td></tr><tr><td>A pending interrupt, no decision</td><td>Still waiting for the reviewer</td><td>Nothing; status stays <code>ready_for_review</code></td></tr></tbody></table></div>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/runtime.py" target="_blank" rel="noopener noreferrer">backend/bursa/runtime.py</a></div><pre><code>snapshot = graph.get_state(config)
+if not snapshot.values:                       # never run
+    graph_input = {&quot;assessment_id&quot;: assessment_id, &quot;review_round&quot;: 1, &quot;tools_round&quot;: 0}
+elif snapshot.next:
+    if any(task.interrupts for task in snapshot.tasks):   # paused at node 5
+        submission = &lt;the saved review for this round&gt;
+        if submission is None:
+            return self._snapshot_outcome(snapshot)        # still waiting
+        graph_input = Command(resume=submission[&quot;payload&quot;])
+    else:
+        graph_input = None                     # continue from the checkpoint
+graph.invoke(graph_input, config)</code></pre></div><p class="codenote">Simplified from Runtime._execute_graph.</p>
+
+<h3>Pausing for a person: interrupt()</h3>
+<figure><div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 752.0" role="img" aria-labelledby="review_pause-t review_pause-d"><title id="review_pause-t">Pausing for a person and resuming</title><desc id="review_pause-d">Node 5 pauses with interrupt() and the checkpoint keeps the pause. The decision is saved before the run resumes, then passed back in with Command(resume=...).</desc><defs><marker id="review_pause-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4d6f96"/></marker></defs><rect class="person" x="5" y="16" width="190" height="56" rx="7"/><text class="t" x="100" y="39" text-anchor="middle">Reviewer</text><text class="s" x="100" y="59" text-anchor="middle">browser</text><path class="edge dashed" d="M100.0 72 V800"/><rect class="node" x="305" y="16" width="190" height="56" rx="7"/><text class="t" x="400" y="39" text-anchor="middle">Runtime</text><text class="s" x="400" y="59" text-anchor="middle">runtime.py</text><path class="edge dashed" d="M400.0 72 V800"/><rect class="node" x="605" y="16" width="190" height="56" rx="7"/><text class="t" x="700" y="39" text-anchor="middle">Checkpoints</text><text class="s" x="700" y="59" text-anchor="middle">LangGraph</text><path class="edge dashed" d="M700.0 72 V800"/><rect class="node" x="905" y="16" width="190" height="56" rx="7"/><text class="t" x="1000" y="39" text-anchor="middle">Application DB</text><text class="s" x="1000" y="59" text-anchor="middle">SQLite</text><path class="edge dashed" d="M1000.0 72 V800"/><rect class="band" x="24" y="84" width="1052" height="202" rx="6"/><text class="g" x="34" y="100">Pause</text><path class="edge" d="M406.0 150 H446.0 V170 H410.0" marker-end="url(#review_pause-a)"/><text class="l" x="454" y="160" text-anchor="start">node 5 calls interrupt(request)</text><path class="edge" d="M406.0 210 H694.0" marker-end="url(#review_pause-a)"/><text class="l" x="550" y="202" text-anchor="middle">checkpoint saved with a pending interrupt</text><path class="edge" d="M406.0 258 H994.0" marker-end="url(#review_pause-a)"/><text class="l" x="700" y="250" text-anchor="middle">status ready_for_review; worker freed</text><rect class="note" x="30" y="308" width="1040" height="30" rx="5"/><text class="s" x="550" y="326" text-anchor="middle">minutes or days later; the backend may have restarted in between</text><rect class="band" x="24" y="352" width="1052" height="346" rx="6"/><text class="g" x="34" y="368">Resume</text><path class="edge" d="M106.0 430.0 H394.0" marker-end="url(#review_pause-a)"/><text class="l" x="250" y="422" text-anchor="middle">POST /review (request ID, round, ledger revision)</text><path class="edge" d="M406.0 478.0 H994.0" marker-end="url(#review_pause-a)"/><text class="l" x="700" y="470" text-anchor="middle">checks pass: reserve_review() saves the decision</text><path class="edge" d="M406.0 526.0 H694.0" marker-end="url(#review_pause-a)"/><text class="l" x="550" y="518" text-anchor="middle">get_state: a pending interrupt</text><path class="edge" d="M406.0 574.0 H694.0" marker-end="url(#review_pause-a)"/><text class="l" x="550" y="566" text-anchor="middle">invoke(Command(resume = saved decision))</text><path class="edge" d="M406.0 610.0 H446.0 V630.0 H410.0" marker-end="url(#review_pause-a)"/><text class="l" x="454" y="613" text-anchor="start">node 5 runs again from the top;</text><text class="l" x="454" y="628" text-anchor="start">interrupt() now returns the decision</text><path class="edge" d="M406.0 670.0 H994.0" marker-end="url(#review_pause-a)"/><text class="l" x="700" y="662" text-anchor="middle">apply_review(); go to node 4 or node 6</text></svg></div><figcaption>The pause lives in the checkpoint, not in a waiting thread, so the worker is free and a restart loses nothing.</figcaption></figure>
+<ul>
+<li><strong>No thread waits.</strong> <code>interrupt(request)</code> raises inside LangGraph, the checkpoint records the pending interrupt, and <code>invoke</code> returns. The worker thread is free for other work.</li>
+<li><strong>The decision is saved before it is used.</strong> <code>POST /review</code> stores it with <code>reserve_review()</code> first, then starts the run. If the backend dies in between, the next Run finds the saved decision and resumes with it.</li>
+<li><strong>Node 5 runs twice.</strong> On resume LangGraph runs the whole node again from its first line; this time <code>interrupt()</code> returns the decision instead of pausing. So everything before <code>interrupt()</code> must be safe to repeat. Here it is: it reads data, builds a preview calculation without saving it, and logs an event whose key is ignored if it already exists.</li>
+<li><strong>Rounds.</strong> "Investigate again" adds 1 to <code>review_round</code> and goes back to node 4. The round is part of the session ID and of the review's unique key, so each round has its own session and exactly one decision.</li>
+</ul>
+
+<h3>Inside a node: the app's own durability</h3>
+<p>The investigator is a small graph inside node 4, and it is compiled <strong>without</strong> a checkpointer. LangGraph only checkpoints node 4 as a whole.
+A crash on turn 23 would therefore run node 4 again from the top, and this is safe because the agent keeps its own state in SQLite:</p>
+<ul>
+<li><code>start_session()</code> uses <code>INSERT OR IGNORE</code> on the ID <code>&lt;assessment&gt;:investigation:&lt;round&gt;</code>, so it returns the existing session with its turn count.</li>
+<li>Each turn's tool calls are stored <em>before</em> they run, with the ID <code>&lt;session&gt;:&lt;turn&gt;:&lt;ordinal&gt;</code> and status <code>pending</code>.</li>
+<li>If pending calls exist, <code>agent_turn()</code> does <strong>not</strong> ask the model again; it returns "run the tools". The paid model turn is never repeated.</li>
+<li>The agent has no conversation history in memory. Each turn's prompt is rebuilt from the database (<code>turn_content</code>), so a resumed turn sees exactly what it would have seen.</li>
+</ul>
+
+<h3>Repeat-safety, stage by stage</h3>
+<div class="tw"><table class=""><thead><tr><th>Stage</th><th>Key that makes it safe to repeat</th><th>What a repeat does</th></tr></thead><tbody><tr><td>2 Extraction</td><td>Fingerprint of the PDF hash and extraction settings</td><td>Reuses the finished run; re-extract forces a new one</td></tr><tr><td>3 Coverage run</td><td>Fingerprint of extraction run, prompt version, scope version, model and batch size</td><td>Continues the same run</td></tr><tr><td>3 Coverage batch</td><td>Batch ID plus a hash of its input</td><td>Reuses completed batches; sends only the rest (that is how a failed batch 24 resumed without redoing 1&ndash;23)</td></tr><tr><td>4 Session</td><td><code>&lt;assessment&gt;:investigation:&lt;round&gt;</code></td><td>Returns the same session</td></tr><tr><td>4 Tool call</td><td><code>&lt;session&gt;:&lt;turn&gt;:&lt;ordinal&gt;</code>, unique; records unique by call and kind</td><td>Runs pending calls once; a finished call is not run again</td></tr><tr><td>Second check</td><td>A run record keyed by the session</td><td>Returns the stored verdicts</td></tr><tr><td>5 Review</td><td>Request ID (primary key) and one decision per round (unique)</td><td>Same ID and same decision: nothing; different decision: refused</td></tr><tr><td>6 Freeze</td><td><code>operation_key</code> such as <code>workflow:&lt;round&gt;</code>, unique</td><td>Returns the same calculation version</td></tr><tr><td>Progress events</td><td><code>operation_key</code>, <code>INSERT OR IGNORE</code></td><td>Logged once</td></tr></tbody></table></div>
+
+<h3>When the process stops</h3>
+<figure><div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 488" role="img" aria-labelledby="restart-t restart-d"><title id="restart-t">Restart and Resume</title><desc id="restart-d">At startup running assessments become interrupted. Resume loads the checkpoint and continues the next node, reusing stored work.</desc><defs><marker id="restart-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4d6f96"/></marker></defs><rect class="node" x="5" y="16" width="190" height="56" rx="7"/><text class="t" x="100" y="39" text-anchor="middle">Backend start</text><text class="s" x="100" y="59" text-anchor="middle">Runtime()</text><path class="edge dashed" d="M100.0 72 V478"/><rect class="node" x="305" y="16" width="190" height="56" rx="7"/><text class="t" x="400" y="39" text-anchor="middle">SQLite</text><text class="s" x="400" y="59" text-anchor="middle">application</text><path class="edge dashed" d="M400.0 72 V478"/><rect class="node" x="605" y="16" width="190" height="56" rx="7"/><text class="t" x="700" y="39" text-anchor="middle">Checkpoints</text><text class="s" x="700" y="59" text-anchor="middle">LangGraph</text><path class="edge dashed" d="M700.0 72 V478"/><rect class="person" x="905" y="16" width="190" height="56" rx="7"/><text class="t" x="1000" y="48" text-anchor="middle">Person</text><path class="edge dashed" d="M1000.0 72 V478"/><path class="edge" d="M106.0 110 H394.0" marker-end="url(#restart-a)"/><text class="l" x="250" y="102" text-anchor="middle">recover(): running → interrupted; close open traces</text><rect class="note" x="30" y="138" width="740" height="30" rx="5"/><text class="s" x="400" y="156" text-anchor="middle">nothing restarts on its own</text><path class="edge" d="M994.0 210 H106.0" marker-end="url(#restart-a)"/><text class="l" x="550" y="202" text-anchor="middle">Resume (POST /run)</text><path class="edge" d="M106.0 260 H694.0" marker-end="url(#restart-a)"/><text class="l" x="400" y="252" text-anchor="middle">get_state(thread_id = assessment id)</text><path class="edge dashed" d="M694.0 310 H106.0" marker-end="url(#restart-a)"/><text class="l" x="400" y="302" text-anchor="middle">next node + saved state</text><path class="edge" d="M106.0 360 H694.0" marker-end="url(#restart-a)"/><text class="l" x="400" y="352" text-anchor="middle">invoke(None): continue that node</text><rect class="note" x="30" y="388" width="440" height="48" rx="5"/><text class="s" x="250" y="406" text-anchor="middle">extraction and finished batches reused (fingerprints, hashes);</text><text class="s" x="250" y="424" text-anchor="middle">pending tool calls run without asking the model</text></svg></div><figcaption>Nothing restarts automatically; Resume continues from the checkpoint.</figcaption></figure>
+<ul>
+<li><strong>At startup</strong>, <code>Store.recover()</code> marks every <code>running</code> assessment, extraction run, coverage run and batch as <code>interrupted</code>, and closes open traces with a note that model usage may be unknown.</li>
+<li><strong>Nothing restarts by itself.</strong> A person presses Resume. A run that cost money should not start again without someone deciding it should.</li>
+<li><strong>One run at a time.</strong> One worker thread and a lock: checking the status and changing it is one step, so two clicks cannot start two runs on the same report.</li>
+<li><strong>The status is published last.</strong> <code>_execute</code> closes the trace first, then writes the new status, so anyone who sees "completed" also sees a finished trace.</li>
+</ul>
+
+<h3>Moving the checkpoint on purpose</h3>
+<p>Re-extracting a report makes everything after node 2 out of date. <code>Runtime._reextract</code> rewrites the checkpoint with
+<code>graph.update_state(..., as_node="prepare_evidence")</code>: the new extraction ID, results cleared and a new round number. The next Run continues at
+coverage, as if node 2 had just finished with the new extraction.</p>
+
+<h3>What is not stateful, on purpose</h3>
+<ul>
+<li><strong>No memory across reports.</strong> Each report is its own thread. The agent learns nothing from one report to the next; rules live in the prompt and in code.</li>
+<li><strong>The calculation does not change.</strong> A frozen version is never updated. A later change of decision creates a new version.</li>
+<li><strong>Only the last state is resumed.</strong> LangGraph keeps earlier checkpoints too, but the app always continues from the latest. It does not offer "go back to step 3".</li>
+</ul>
+
+<h3>Code map: where each part lives</h3>
+<p>There is no single switch for "stateful". It is a few small pieces of code. The only setting involved is where the files go
+(<code>BURSA_DATA_DIR=./data</code>). Line numbers are as of this version of the code.</p>
+<h4>1. The save points (LangGraph checkpoints)</h4>
+<div class="tw"><table class=""><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Open the save file <code>data/checkpoints.sqlite3</code></td><td><code>workflow.py:236</code> <code>open_graph</code></td></tr><tr><td>Hand it to LangGraph as the checkpointer</td><td><code>workflow.py:239</code> <code>SqliteSaver(connection)</code></td></tr><tr><td><strong>The line that turns checkpointing on</strong>; LangGraph then saves after every node by itself</td><td><code>workflow.py:229</code> <code>graph.compile(checkpointer=checkpointer)</code></td></tr><tr><td>The inner agent graph, compiled without one</td><td><code>workflow.py:145</code> <code>investigation_flow.compile()</code></td></tr><tr><td>Which save belongs to which report</td><td><code>runtime.py:189</code> <code>thread_id = assessment_id</code></td></tr><tr><td>Load the save and decide how to continue</td><td><code>runtime.py:191&ndash;213</code> <code>_execute_graph</code></td></tr><tr><td>Turn the save into a status (<code>ready_for_review</code>, <code>completed</code>, <code>interrupted</code>)</td><td><code>runtime.py:222&ndash;229</code> <code>_snapshot_outcome</code></td></tr></tbody></table></div>
+<h4>2. The pause for a person</h4>
+<div class="tw"><table class=""><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Pause here and wait</td><td><code>workflow.py:183</code> <code>interrupt(request)</code></td></tr><tr><td>Save the decision before continuing</td><td><code>runtime.py:84</code>, using <code>store.py:148</code> <code>reserve_review</code></td></tr><tr><td>Continue with the decision</td><td><code>runtime.py:205</code> <code>Command(resume=...)</code></td></tr><tr><td>One decision per round; a request ID cannot be reused</td><td><code>store.py:53&ndash;54</code>, the <code>reviews</code> table's key and unique rule</td></tr></tbody></table></div>
+<h4>3. Starting a run, and after a crash</h4>
+<div class="tw"><table class=""><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>The runtime is created once, when the backend starts</td><td><code>app.py:61</code> <code>Runtime(store, settings)</code></td></tr><tr><td>At startup, <code>running</code> becomes <code>interrupted</code></td><td><code>store.py:73</code> <code>recover()</code>, called at <code>runtime.py:36</code></td></tr><tr><td>Run: set <code>running</code>, hand the job to the worker</td><td><code>runtime.py:120&ndash;123</code> <code>_submit</code></td></tr><tr><td>One run at a time</td><td><code>runtime.py:31&ndash;33</code> lock, one worker thread, <code>active_id</code></td></tr></tbody></table></div>
+<h4>4. Never pays twice: reuse of finished work</h4>
+<div class="tw"><table class=""><thead><tr><th>Work</th><th>How it is recognised</th><th>Where</th></tr></thead><tbody><tr><td>Reading the PDF</td><td>Fingerprint of the PDF and the extraction settings</td><td><code>extraction.py:263&ndash;270</code></td></tr><tr><td>Coverage run</td><td>Fingerprint of extraction, prompt, scope, model and batch size</td><td><code>coverage.py:270</code></td></tr><tr><td>Each coverage batch</td><td>Batch ID plus a hash of its input</td><td><code>coverage.py:293&ndash;297</code></td></tr><tr><td>Agent session</td><td><code>&lt;report&gt;:investigation:&lt;round&gt;</code></td><td><code>investigation.py:322&ndash;324</code></td></tr><tr><td>Each tool call, stored before it runs</td><td><code>&lt;session&gt;:&lt;turn&gt;:&lt;number&gt;</code></td><td><code>investigation.py:1551</code></td></tr><tr><td>Do not ask the model again while calls wait</td><td>Pending calls in the session</td><td><code>investigation.py:1529</code></td></tr><tr><td>Frozen calculation</td><td><code>operation_key</code></td><td><code>review.py:650</code>; unique rule at <code>store.py:44</code></td></tr><tr><td>Progress messages</td><td><code>operation_key</code>, <code>INSERT OR IGNORE</code></td><td><code>store.py:131</code></td></tr></tbody></table></div>
+<p>The pattern is the same everywhere: <strong>give the work a fixed ID, and check whether that ID is already done before doing it.</strong>
+<code>INSERT OR IGNORE</code> and the <code>UNIQUE</code> rules make the database enforce it, so even a bug cannot store the same thing twice.</p>
+
+<aside class="ask"><strong>An interviewer may ask:</strong> Why not keep the agent's conversation in the LangGraph state? &mdash; It would grow with every turn and be copied into every checkpoint, and it would be a second copy of what is already in SQLite. The database is the single source of truth; the prompt is rebuilt from it each turn, which also keeps each request a bounded size.</aside>
+<aside class="ask"><strong>An interviewer may ask:</strong> What exactly happens if the backend dies after the reviewer clicks Accept? &mdash; The decision was saved by reserve_review() before the run started. At the next start the assessment is marked interrupted. On Resume, get_state shows a pending interrupt, the runtime finds the saved decision for that round and resumes with Command(resume=...). The decision is applied once.</aside>
+<aside class="ask"><strong>An interviewer may ask:</strong> Why does node 5 run twice, and why is that not a bug? &mdash; That is how LangGraph's interrupt() works: on resume the node runs again from its start and interrupt() returns the value. The code before interrupt() only reads and logs with an idempotent key, so running it twice changes nothing.</aside>
+<aside class="ask"><strong>An interviewer may ask:</strong> Why is the inner agent graph not checkpointed? &mdash; It does not need to be: its state is the session and tool-call tables, which are written before each call runs. Checkpointing it as well would store the same thing twice. LangGraph only needs to know that the run is in node 4.</aside>
+<aside class="tip"><strong>Say it like this:</strong> For a scale-up question: swap <code>SqliteSaver</code> for LangGraph's Postgres checkpointer and SQLite for Postgres; the thread ID stays the assessment ID, so several workers can run different reports in parallel.</aside>
+</section><section id="nodes"><span class="lvtag">Level 4.2</span><h2>The Nodes, Line by Line</h2>
+<p>Every node in <code>workflow.py</code> follows the same pattern: it is a <strong>short wrapper</strong>. It logs progress, calls one function in its own
+module where the real work happens, and returns a few IDs or flags to LangGraph. This section goes through each node in order, line by line. Line
+numbers are those of <code>backend/bursa/workflow.py</code> in this version; the code shown is read from the file when the guide is built.</p>
+<div class="tw"><table class=""><thead><tr><th>Node</th><th>Wrapper in workflow.py</th><th>Real work in</th></tr></thead><tbody><tr><td>1 ingest_report</td><td><code>ingest</code>, lines 76&ndash;77</td><td><code>app.py</code> (the upload, before the run)</td></tr><tr><td>2 prepare_evidence</td><td><code>prepare</code>, lines 80&ndash;86</td><td><code>extraction.py</code> <code>extract</code></td></tr><tr><td>3 map_and_review_coverage</td><td><code>coverage</code>, lines 89&ndash;95</td><td><code>coverage.py</code> <code>run_coverage</code></td></tr><tr><td>4 investigate_income</td><td><code>investigate</code> running <code>agent</code>, <code>tools</code>, <code>verify</code>, lines 98&ndash;151</td><td><code>investigation.py</code>, <code>verification.py</code></td></tr><tr><td>5 human_review</td><td><code>review</code>, lines 154&ndash;196</td><td>Mostly the node itself, plus <code>runtime.py</code> for resuming</td></tr><tr><td>6 calculate_and_report</td><td><code>report</code>, lines 199&ndash;212</td><td><code>review.py</code> <code>freeze</code></td></tr></tbody></table></div>
+
+<h3>First: three small helpers every node uses</h3>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>63       # &quot;evidence&quot; mode does the real work. &quot;mock&quot; mode (M1) only walks the graph with placeholders.
+64       def real(state):
+65           return store.get(state[&quot;assessment_id&quot;])[&quot;mode&quot;] == &quot;evidence&quot;
+66       # Records progress for the UI: an event and the current stage. per_round adds the review round to the
+67       # event key, so a second investigation logs its own events (a repeated key is ignored).
+68       def step(state, stage, message, *, per_round=False):
+69           assessment_id = state[&quot;assessment_id&quot;]
+70           suffix = f&quot;:{state[&#x27;review_round&#x27;]}&quot; if per_round else &quot;&quot;
+71           store.event(assessment_id, stage + suffix, stage, message)
+72           store.update(assessment_id, stage=&quot;investigate_income&quot; if stage == &quot;investigation_tools&quot; else stage)
+73           return {&quot;stage&quot;: stage}</code></pre></div>
+<ul>
+<li><strong><code>real(state)</code>, lines 64&ndash;65,</strong> asks "is this a real report?". Each report is created in one of two modes, chosen by
+<code>BURSA_WORKFLOW_MODE</code> in <code>.env</code> when the PDF is uploaded (<code>app.py:177</code>):</li>
+</ul>
+<div class="tw"><table class=""><thead><tr><th>Mode</th><th>What it is for</th><th>What the nodes do</th></tr></thead><tbody><tr><td><code>evidence</code> (the default)</td><td>Real screening</td><td>The real work</td></tr><tr><td><code>mock</code></td><td>An early milestone (M1) that only walked through the graph; still used by one browser test suite</td><td>Read nothing; log a placeholder</td></tr></tbody></table></div>
+<ul>
+<li><strong><code>step(...)</code>, lines 68&ndash;73,</strong> logs progress for the UI: a message on the timeline and the current stage. It does no real work.
+The event key is the stage name (plus the round when <code>per_round=True</code>), and a repeated key is ignored, so a node that runs twice logs once.</li>
+<li><strong><code>traced(name, function)</code>, lines 51&ndash;61,</strong> wraps every node when the graph is built (lines 216&ndash;221), so each node's input,
+output and timing become a span in the trace. That is what the Admin timeline shows.</li>
+</ul>
+
+<h3>Node 1: ingest_report</h3>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>75       # Node 1: the PDF was already saved at upload; this only logs it.
+76       def ingest(state):
+77           return step(state, &quot;ingest_report&quot;, &quot;Original report registered; no extraction performed.&quot;)</code></pre></div>
+<ul>
+<li><strong>Line 77</strong> only logs. The real work happened <em>before</em> the run, when the PDF was uploaded (<code>app.py</code>, <code>POST /assessments</code>):
+the file must start with <code>%PDF-</code>, must not be empty or over 50 MB, is saved as <code>data/documents/&lt;id&gt;/original.pdf</code>, and its SHA-256 hash
+is stored with the report's mode.</li>
+<li>Why a node at all? It makes the graph start at a clear point and gives the timeline a first entry. It returns only <code>{"stage": ...}</code>.</li>
+</ul>
+
+<h3>Node 2: prepare_evidence</h3>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>79       # Node 2: read the PDF into evidence items with page positions (Docling + pdfplumber, no model).
+80       def prepare(state):
+81           if real(state):
+82               from bursa.extraction import extract
+83               step(state, &quot;prepare_evidence&quot;, &quot;Extracting versioned evidence and source geometry.&quot;)
+84               run_id = extract(store, settings, state[&quot;assessment_id&quot;])
+85               return {&quot;stage&quot;: &quot;prepare_evidence&quot;, &quot;extraction_run_id&quot;: run_id}
+86           return step(state, &quot;prepare_evidence&quot;, &quot;Mock: evidence preparation placeholder. PDF content is not read.&quot;)</code></pre></div>
+<ul>
+<li><strong>Line 82:</strong> <code>from bursa.extraction import extract</code> loads the PDF-reading code only when it is needed.</li>
+<li><strong>Line 83:</strong> <code>step(...)</code> logs progress; the stage becomes <code>prepare_evidence</code>. No real work.</li>
+<li><strong>Line 84: the real work.</strong> <code>extract(...)</code> in <code>extraction.py:259</code> does the following, about 15 minutes on Heineken:
+<ol>
+<li>First checks whether this PDF was already read with the same settings (a fingerprint of the PDF hash and the extraction settings). If so, it reuses that result: the "never pays twice" rule.</li>
+<li>Reads every page with <strong>pdfplumber</strong>: exact text and the position of every word.</li>
+<li>Reads it again with <strong>Docling</strong>: the structure (headings, paragraphs, tables).</li>
+<li>Joins the two, so each item has Docling's structure and pdfplumber's exact position; that is what draws the highlight boxes.</li>
+<li>Marks problem pages, such as Heineken's pages 134&ndash;139, whose text decodes only as <code>(cid:N)</code> codes.</li>
+<li>Saves everything in the database plus a hashed raw copy, and returns the extraction run's ID.</li>
+</ol></li>
+<li><strong>Line 85</strong> returns only that <strong>ID</strong> to LangGraph, not the 26,166 items. That is the small-checkpoint idea: the data stays in the
+database and the checkpoint just remembers which extraction run to use. Node 3 reads the items by that ID.</li>
+<li><strong>Line 86:</strong> mock mode reads nothing and logs a placeholder.</li>
+</ul>
+
+<h3>Node 3: map_and_review_coverage</h3>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>88       # Node 3: the model&#x27;s first pass over the evidence, in batches.
+89       def coverage(state):
+90           if real(state):
+91               from bursa.coverage import run_coverage
+92               step(state, &quot;map_and_review_coverage&quot;, f&quot;Reviewing every evidence element in bounded {settings.model_label} batches.&quot;)
+93               run_id = run_coverage(store, settings, state[&quot;assessment_id&quot;], state[&quot;extraction_run_id&quot;])
+94               return {&quot;stage&quot;: &quot;map_and_review_coverage&quot;, &quot;coverage_run_id&quot;: run_id}
+95           return step(state, &quot;map_and_review_coverage&quot;, &quot;Mock: coverage placeholder; no claim of page coverage.&quot;)</code></pre></div>
+<ul>
+<li><strong>Line 91</strong> loads the coverage code; <strong>line 92</strong> logs progress, naming the model (for example "Haiku").</li>
+<li><strong>Line 93: the real work.</strong> <code>run_coverage(...)</code> in <code>coverage.py:266</code> gets the extraction run ID from node 2 through the
+state (<code>state["extraction_run_id"]</code>) and does the following, about 14 minutes on Heineken:
+<ol>
+<li>Makes a fingerprint of the extraction run, prompt version, scope version, model and batch size, and continues an earlier run with the same fingerprint (<code>coverage.py:270</code>).</li>
+<li>Drops what does not need a model: exact duplicates and repeated page furniture such as headers and footers. On Heineken: 12,221 items, 9,179 dropped, 3,042 left.</li>
+<li>Splits long items into parts and packs them into batches of at most 36,000 characters for Haiku (12,000 for a local model). Heineken needed 47 requests.</li>
+<li>For each batch: if a batch with the same ID and the same input hash already succeeded, reuse it. Otherwise one model call labels every part as
+<em>relevant</em>, <em>context</em>, <em>uncertain</em> or <em>apparently unrelated</em>. A request that is too big is halved and sent as two.</li>
+<li>Checks every answer before saving it: answers for parts not in the batch are thrown away; a part answered twice rejects the whole batch (Heineken's batch 24); a missing answer leaves that part <em>unreviewed</em>.</li>
+<li>Combines the parts into one label per item, the most cautious one winning (<em>uncertain</em> over <em>relevant</em> over <em>context</em> over <em>apparently unrelated</em>), and saves a map of the report's sections.</li>
+<li>Marks the run <em>partial</em> if any part is unreviewed or any page was not read fully, and returns the coverage run's ID.</li>
+</ol></li>
+<li><strong>Line 94</strong> returns only the coverage run's ID. The agent does not receive the labels in its state; it asks for them with the
+<code>list_coverage</code> tool.</li>
+</ul>
+
+<h3>Node 4: investigate_income, the agent loop</h3>
+<p>Node 4 is a small graph of its own, with three nodes: <code>agent</code> (one model turn), <code>tools</code> (run what the model asked for) and
+<code>verify</code> (the second check). The outer graph sees only one node.</p>
+<h4>The control flow, with its branches</h4>
+<figure><div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 700" role="img" aria-labelledby="node4_cfg-t node4_cfg-d"><title id="node4_cfg-t">Control flow inside node 4</title><desc id="node4_cfg-d">The inner graph starts at agent. route checks needs_tool: if true, tools runs and control returns to agent. If false and the session is still running, agent takes another turn. If the session has stopped, a real report goes to verify and then the end; mock mode ends directly.</desc><defs><marker id="node4_cfg-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4d6f96"/></marker></defs><rect class="node" x="80" y="16" width="140" height="40" rx="7"/><text class="t" x="150" y="40" text-anchor="middle">START</text><path class="edge" d="M150 56 V98" marker-end="url(#node4_cfg-a)"/><rect class="model" x="40" y="100" width="220" height="80" rx="7"/><text class="t" x="150" y="126" text-anchor="middle">agent</text><text class="s" x="150" y="146" text-anchor="middle">one model turn</text><text class="s" x="150" y="164" text-anchor="middle">agent_turn()</text><path class="edge" d="M150 180 V218" marker-end="url(#node4_cfg-a)"/><path class="decision" d="M150 220.0 L260.0 270 L150 320.0 L40.0 270 Z"/><text class="s b" x="150" y="265" text-anchor="middle">route:</text><text class="s b" x="150" y="283" text-anchor="middle">needs_tool?</text><path class="edge" d="M260 270 H418" marker-end="url(#node4_cfg-a)"/><text class="l" x="330" y="262" text-anchor="middle">yes</text><rect class="node" x="420" y="230" width="220" height="80" rx="7"/><text class="t" x="530" y="256" text-anchor="middle">tools</text><text class="s" x="530" y="276" text-anchor="middle">run the pending calls</text><text class="s" x="530" y="294" text-anchor="middle">run_tools()</text><path class="edge" d="M530 230 V140 H262" marker-end="url(#node4_cfg-a)"/><text class="l" x="400" y="132" text-anchor="middle">always back to agent</text><path class="edge" d="M150 320 V368" marker-end="url(#node4_cfg-a)"/><text class="l" x="168" y="350" text-anchor="start">no</text><path class="decision" d="M150 370.0 L260.0 420 L150 470.0 L40.0 420 Z"/><text class="s b" x="150" y="415" text-anchor="middle">route: session</text><text class="s b" x="150" y="433" text-anchor="middle">still running?</text><path class="edge" d="M40 420 H18 V140 H38" marker-end="url(#node4_cfg-a)"/><text class="l" x="28" y="448" text-anchor="start">yes:</text><text class="l" x="28" y="463" text-anchor="start">next turn</text><path class="edge" d="M150 470 V518" marker-end="url(#node4_cfg-a)"/><text class="l" x="168" y="500" text-anchor="start">no</text><path class="decision" d="M150 520.0 L260.0 570 L150 620.0 L40.0 570 Z"/><text class="s b" x="150" y="565" text-anchor="middle">route: real report</text><text class="s b" x="150" y="583" text-anchor="middle">and a session?</text><path class="edge" d="M260 570 H418" marker-end="url(#node4_cfg-a)"/><text class="l" x="330" y="562" text-anchor="middle">yes</text><rect class="model" x="420" y="530" width="220" height="80" rx="7"/><text class="t" x="530" y="556" text-anchor="middle">verify</text><text class="s" x="530" y="576" text-anchor="middle">the second check</text><text class="s" x="530" y="594" text-anchor="middle">verify_session()</text><path class="edge" d="M640 570 H718" marker-end="url(#node4_cfg-a)"/><rect class="node" x="720" y="545" width="140" height="50" rx="7"/><text class="t" x="790" y="574" text-anchor="middle">END</text><path class="edge" d="M150 620 V662 H790 V597" marker-end="url(#node4_cfg-a)"/><text class="l" x="470" y="654" text-anchor="middle">no (mock mode, or no session)</text><rect class="group" x="700" y="100" width="380" height="410" rx="9"/><text class="g" x="714" y="120">How agent() sets the two flags</text><text class="s b" x="716" y="146" text-anchor="start">needs_tool = True when</text><text class="s" x="716" y="168" text-anchor="start">• the model asked for calls this turn (stored first), or</text><text class="s" x="716" y="190" text-anchor="start">• calls were left pending by a stop: they run</text><text class="s" x="716" y="212" text-anchor="start">   without asking the model again</text><text class="s b" x="716" y="256" text-anchor="start">session stops (still running = False) when</text><text class="s" x="716" y="278" text-anchor="start">• finish succeeded: the to-do list had no blocking item</text><text class="s" x="716" y="300" text-anchor="start">• every call was refused 3 turns in a row</text><text class="s" x="716" y="322" text-anchor="start">• 60 turns were used</text><text class="s" x="716" y="344" text-anchor="start">• 3 turns in a row with no tool call</text><text class="s b" x="716" y="388" text-anchor="start">Limits</text><text class="s" x="716" y="410" text-anchor="start">• at most 5 calls run per turn</text><text class="s" x="716" y="432" text-anchor="start">• step limit 60 × 3 + 10 = 190 graph steps</text><text class="s" x="716" y="454" text-anchor="start">Not checkpointed by LangGraph: sessions and</text><text class="s" x="716" y="476" text-anchor="start">calls are kept in SQLite (see 4.1)</text></svg></div><figcaption>Node 4's inner graph. The only decision point is route, after every agent turn; tools always returns to agent.</figcaption></figure>
+<ul>
+<li><strong>One loop, two ways round it.</strong> After every <code>agent</code> turn, <code>route</code> asks two questions in order. Calls waiting? Go to
+<code>tools</code>, then straight back to <code>agent</code>, so the model sees the results next turn. No calls but the session still open? Go back to
+<code>agent</code> for another turn without running anything.</li>
+<li><strong>The exit is decided by code, not by the model.</strong> The session closes only when <code>finish</code> succeeds (the to-do list has no blocking
+item) or a limit is hit. The model can ask to finish; the tool refuses if work is left.</li>
+<li><strong>After the loop, the second check.</strong> A real report with a session always goes through <code>verify</code> before the end. Mock mode skips it.</li>
+<li><strong>In ReAct terms:</strong> <code>agent</code> is <em>reason and choose actions</em>, <code>tools</code> is <em>act and observe</em>, and the edge from
+<code>tools</code> back to <code>agent</code> is the loop. The rest of the diagram is the control around it.</li>
+</ul>
+<h4>The three questions route asks, with Heineken examples</h4>
+<p><code>route</code> asks three questions after every <code>agent</code> turn, in order, and stops at the first answer that sends the run somewhere.</p>
+<p><strong>Question 1: <code>needs_tool</code>, are there tool calls waiting to run?</strong></p>
+<div class="tw"><table class=""><thead><tr><th>Answer</th><th>Heineken example</th><th>What happens next</th></tr></thead><tbody><tr><td><strong>True</strong></td><td>Turn 2: Haiku asks for <code>search_evidence</code> three times. The 3 calls are stored, not yet run.</td><td>Go to <code>tools</code>: run the 3 searches, then back to <code>agent</code> for turn 3.</td></tr><tr><td><strong>True</strong></td><td>The backend stopped after turn 4's calls were stored but before they ran. Resume is pressed.</td><td>Go to <code>tools</code>: run the stored calls without asking Haiku again.</td></tr><tr><td><strong>False</strong></td><td>Turn 11: <code>finish</code> succeeded and the session closed. Nothing is waiting.</td><td>Ask question 2.</td></tr><tr><td><strong>False</strong></td><td>With a local model: the answer is plain text, <em>"I should look at Note 22"</em>, with no tool call.</td><td>Ask question 2.</td></tr></tbody></table></div>
+<p><strong>Question 2: is the session still running?</strong> (asked only when question 1 was false)</p>
+<div class="tw"><table class=""><thead><tr><th>Answer</th><th>Heineken example</th><th>What happens next</th></tr></thead><tbody><tr><td><strong>True</strong></td><td>The plain-text answer above: the agent has not finished and no limit was hit; it just failed to act this time.</td><td>Back to <code>agent</code> for another turn: a retry.</td></tr><tr><td><strong>False</strong></td><td>Turn 11: <code>finish</code> succeeded; the session is <code>ready_for_review</code>.</td><td>Ask question 3.</td></tr><tr><td><strong>False</strong></td><td>60 turns used without finishing (<code>paused_turn_limit</code>).</td><td>Ask question 3.</td></tr><tr><td><strong>False</strong></td><td>Every call refused 3 turns in a row, for example figures cited from the wrong element each time (<code>paused_refused</code>).</td><td>Ask question 3.</td></tr></tbody></table></div>
+<p><strong>Question 3: is this a real report with a session?</strong> (asked only when the session has stopped)</p>
+<div class="tw"><table class=""><thead><tr><th>Answer</th><th>Heineken example</th><th>What happens next</th></tr></thead><tbody><tr><td><strong>True</strong></td><td>The Heineken upload: mode <code>evidence</code> (the default), session 1 exists.</td><td><code>verify</code> (the second check questioned 1 of 6), then the end.</td></tr><tr><td><strong>False</strong></td><td>The same PDF uploaded with <code>BURSA_WORKFLOW_MODE=mock</code>: a pretend run with no real agent.</td><td>Straight to the end, no second check.</td></tr></tbody></table></div>
+
+<h4>The real Heineken session, turn by turn</h4>
+<p>Haiku took 11 turns, and every turn asked for tools, so question 1 was always true until the end:</p>
+<div class="tw"><table class=""><thead><tr><th>Turn</th><th>What Haiku asked for</th><th>route</th></tr></thead><tbody><tr><td>1</td><td><code>read_page</code> &times;2, <code>list_coverage</code></td><td>calls waiting &rarr; <code>tools</code> &rarr; back to <code>agent</code></td></tr><tr><td>2</td><td><code>search_evidence</code> &times;3</td><td>&rarr; <code>tools</code></td></tr><tr><td>3</td><td><code>read_evidence</code>, <code>read_page</code></td><td>&rarr; <code>tools</code></td></tr><tr><td>4</td><td><code>propose_income_fact</code> &times;5, <code>record_question</code></td><td>&rarr; <code>tools</code> (the 6th call was not run; see below)</td></tr><tr><td>5</td><td><code>find_note</code> &times;2, <code>search_evidence</code>, <code>record_question</code></td><td>&rarr; <code>tools</code></td></tr><tr><td>6&ndash;8</td><td>reading and searching</td><td>&rarr; <code>tools</code></td></tr><tr><td>9</td><td><code>propose_classification</code> &times;3, <code>propose_denominator</code> &times;2</td><td>&rarr; <code>tools</code></td></tr><tr><td>10</td><td><code>propose_denominator</code>, <code>reconcile</code>, <code>compare_with_disclosure</code></td><td>&rarr; <code>tools</code></td></tr><tr><td>11</td><td><code>calculate_provisional</code>, <code>finish</code></td><td>&rarr; <code>tools</code>: <code>finish</code> succeeds and the session closes</td></tr><tr><td>after 11</td><td>no model call: the session has stopped</td><td>Q1 false, Q2 false, Q3 true &rarr; <code>verify</code> &rarr; end &rarr; human review</td></tr></tbody></table></div>
+
+<h4>The retry branch: no calls, session still running</h4>
+<p>This branch (question 1 false, question 2 true) is a safety net for a model that answers without acting. It never happened in the Heineken run,
+because Haiku is forced to call a tool (<code>tool_choice: any</code>). It can happen in two ways:</p>
+<ul>
+<li><strong>A local model ignores the rule.</strong> The request says <code>tool_choice: "required"</code>, but a small model like qwen3.5:4b may answer in plain
+text or with a tool call the app cannot read. This happened for real on turn 14 of the 8-page test with qwen3.5:4b.</li>
+<li><strong>A Haiku answer is cut off</strong> at the 4,000-token output limit before any tool call is complete. A turn like Heineken's turn 4, with five figures
+proposed at once, comes closest.</li>
+</ul>
+<p>How it plays out on Heineken with a local model:</p>
+<div class="tw"><table class=""><thead><tr><th>Turn</th><th>The model returns</th><th>route</th><th>Why</th></tr></thead><tbody><tr><td>5</td><td>Text, <em>"I should look at Note 22 Revenue next"</em>, no tool call</td><td>running &rarr; <code>agent</code> again</td><td>Empty turn 1 of 3. Nothing runs, but the turn counts (55 left).</td></tr><tr><td>6</td><td>The prompt is rebuilt the same way; now it calls <code>find_note("22")</code></td><td>calls waiting &rarr; <code>tools</code></td><td>The retry worked; the empty-turn count goes back to 0.</td></tr></tbody></table></div>
+<p>If the model keeps failing:</p>
+<div class="tw"><table class=""><thead><tr><th>Turn</th><th>The model returns</th><th>route</th></tr></thead><tbody><tr><td>5</td><td>text, no tool call</td><td>running &rarr; <code>agent</code> (empty 1 of 3)</td></tr><tr><td>6</td><td>text again</td><td>running &rarr; <code>agent</code> (empty 2 of 3)</td></tr><tr><td>7</td><td>text again</td><td>session paused (<code>paused_no_action</code>) &rarr; <code>verify</code> &rarr; end</td></tr></tbody></table></div>
+<p>The reviewer then sees <em>"The investigator stopped without choosing an action. Send it back with a note, or accept to stop here."</em> It hands over after
+3 empty turns instead of using up the remaining 53.</p>
+
+<h4>Several calls in one turn</h4>
+<p>One answer can ask for several tool calls, including the same tool more than once; parallel tool use is not turned off.</p>
+<ul>
+<li><strong>They run one at a time, in order,</strong> in the <code>tools</code> step. Each is checked separately, so one can be refused while the others succeed.</li>
+<li><strong>At most 5 run per turn</strong> (<code>MAX_CALLS_PER_TURN = 5</code>, <code>investigation.py:26</code>). Extra calls are stored as <code>not_run</code>, and the
+next turn tells the model which calls ran and which to send again.</li>
+<li><strong>If <code>finish</code> succeeds,</strong> the calls after it in that turn are skipped.</li>
+</ul>
+<div class="tw"><table class=""><thead><tr><th>Heineken turn</th><th>Calls in that one turn</th><th>Result</th></tr></thead><tbody><tr><td>2</td><td><code>search_evidence</code> &times;3 (same tool, different searches)</td><td>all 3 ran</td></tr><tr><td>4</td><td><code>propose_income_fact</code> &times;5, then <code>record_question</code></td><td>first 5 ran; <code>record_question</code>, the 6th, was <code>not_run</code></td></tr><tr><td>11</td><td><code>calculate_provisional</code>, then <code>finish</code></td><td>both ran; <code>finish</code> closed the session</td></tr></tbody></table></div>
+<p>Why 5: a model that asks for many calls at once can act on its own wrong assumption many times before it sees a result. Five lets it batch obvious work,
+such as five figures from one table, while it still sees results and corrections every few steps.</p>
+<h4>After verify: straight on to node 5</h4>
+<p><code>verify</code> never sends work back to the agent. It goes to the end of the inner graph (line 141), which ends node 4 (line 151), and the outer
+graph's fixed edge goes on to node 5 (line 226), where the run pauses for a person.</p>
+<div class="code"><div class="codehead">the outer flow around node 4</div><pre><code>node 4: agent &lt;-&gt; tools -&gt; verify -&gt; END
+                                    |
+node 5: you review -- accept --------------&gt; node 6 (freeze)
+            &#x27;------ investigate + note ----&gt; node 4 again (new round)</code></pre></div>
+<p>The second check's doubts go to the <em>reviewer</em>, not to the agent. A disagreement with a better policy changes the classification, through the
+same rules the agent must pass; any other doubt marks the item <em>needs review</em> with the reason. On Heineken it questioned 1 of 6 proposals, and that
+item waited for the reviewer's decision.</p>
+
+<h4>So where is ReAct?</h4>
+<p>ReAct does not need <code>verify</code> to branch back. <strong>ReAct is the <code>agent &#8644; tools</code> loop itself.</strong> <code>verify</code> is a
+different pattern that runs after the loop has finished.</p>
+<div class="tw"><table class=""><thead><tr><th>ReAct step</th><th>In this app</th></tr></thead><tbody><tr><td><strong>Reason and choose an action</strong></td><td><code>agent</code>: the model reads the case and picks tool calls</td></tr><tr><td><strong>Act</strong></td><td><code>tools</code>: the calls run</td></tr><tr><td><strong>Observe</strong></td><td>The results, or refusals with their reasons, are in the next turn's prompt</td></tr><tr><td><strong>Repeat</strong></td><td>The edge <code>tools &rarr; agent</code> (line 144)</td></tr></tbody></table></div>
+<p>On Heineken the loop went round 11 times. Turns 1&ndash;3 read pages and searched, observing what the report contains. Turn 4 acted on it by proposing 5
+figures. Turns 5&ndash;8 read more, guided by what was found. Turns 9&ndash;10 classified and reconciled, and turn 11 finished. Each turn's choices depended
+on what the previous turn observed.</p>
+<p><strong>Self-correction happens inside this loop, not in <code>verify</code>.</strong> When a tool refuses a call, for example <em>"Amount 2,000 does not
+appear in the cited element"</em>, the refusal is the observation, and the model reads it on its next turn and can fix the call. The rerun after the reset had
+6 refused calls, each returned to the model this way. The tools are the agent's checker at every step.</p>
+
+<h4>verify is a critic, outside the loop</h4>
+<p><code>verify</code> is a <em>critic</em> (or <em>evaluator</em>): one independent model call that judges the finished work. Its doubts reach a later ReAct
+loop only through the reviewer:</p>
+<div class="code"><div class="codehead">ReAct, the critic and the person</div><pre><code>ReAct loop (self-correcting each turn)         critic (once)     person
+ agent -&gt; tools -&gt; agent -&gt; tools -&gt; ... -&gt; finish -&gt; verify -&gt; node 5: you decide
+     ^______ refusals feed back here ______|                       |
+                                                                   | &quot;investigate&quot; + note
+     new ReAct loop (round 2) &lt;------------------------------------&#x27;</code></pre></div>
+<ol>
+<li><code>verify</code> marks the doubtful item <em>needs review</em>, or changes its classification.</li>
+<li>At node 5 the reviewer reads its reason.</li>
+<li>If there is more work, the reviewer chooses "investigate" and writes a note.</li>
+<li>A new ReAct loop starts (round 2) with the note as its instruction. Its case summary also shows the item's status (<em>needs_review</em>); the second
+check's reason itself reaches the agent only through the note.</li>
+</ol>
+<p><strong>Why <code>verify</code> does not send work straight back.</strong> That would be a Reflexion-style loop (agent, critic, agent, critic...). It was
+left out on purpose:</p>
+<ul>
+<li><strong>Two models can disagree for ever.</strong> On an unclear item they may keep flipping it, and every round costs money.</li>
+<li><strong>The disagreement is the useful signal.</strong> When the agent and the checker disagree, the item is genuinely unclear, which is exactly what a
+person should decide.</li>
+<li><strong>Bounded cost.</strong> One critic call per round; a person decides whether another round is worth it.</li>
+</ul>
+<aside class="tip"><strong>Say it like this:</strong> <em>ReAct is the inner agent&ndash;tools loop: tools refuse bad calls and the model corrects itself next turn. After the loop, an independent critic checks the classifications once. Its doubts go to a human, not back to the agent, so two models cannot loop arguing; the human can send the case back for another ReAct round with a note.</em></aside>
+<p>In code, the edges are lines 141&ndash;144 and the decision is <code>route</code>, lines 129&ndash;134:</p>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>136      # The inner graph:  agent &lt;-&gt; tools, then verify -&gt; END.
+137      investigation_flow = StateGraph(AssessmentState)
+138      investigation_flow.add_node(&quot;agent&quot;, traced(&quot;investigator.agent&quot;, agent))
+139      investigation_flow.add_node(&quot;tools&quot;, traced(&quot;investigator.tools&quot;, tools))
+140      investigation_flow.add_node(&quot;verify&quot;, traced(&quot;investigator.verify&quot;, verify))
+141      investigation_flow.add_edge(&quot;verify&quot;, END)
+142      investigation_flow.add_edge(START, &quot;agent&quot;)
+143      investigation_flow.add_conditional_edges(&quot;agent&quot;, route)
+144      investigation_flow.add_edge(&quot;tools&quot;, &quot;agent&quot;)
+145      investigation_graph = investigation_flow.compile()
+146  
+147      # The inner graph runs as one node of the outer graph. Its limit allows a few graph steps per
+148      # model turn (bursa_investigator_max_turns) plus some spare.
+149      def investigate(state):
+150          # Case state is in SQLite, so a restarted node continues from the last saved turn.
+151          return investigation_graph.invoke(state, {&quot;recursion_limit&quot;: settings.bursa_investigator_max_turns * 3 + 10})</code></pre></div>
+<ul>
+<li><strong>Lines 137&ndash;145</strong> build the inner graph: start at <code>agent</code>; after <code>agent</code>, <code>route</code> decides; after
+<code>tools</code>, always back to <code>agent</code>; after <code>verify</code>, the end. <strong>Line 145</strong> compiles it <em>without</em> a
+checkpointer: the agent keeps its own state in SQLite (see 4.1).</li>
+<li><strong>Line 151</strong> runs the inner graph to the end as one step of the outer graph. The step limit is 60 turns &times; 3 + 10 = 190: each turn is
+at most an agent step and a tools step, plus spare.</li>
+</ul>
+<h4>agent: one model turn</h4>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>97       # Node 4 is the agent loop below: one model turn, which may request tool calls.
+98       def agent(state):
+99           if not real(state):
+100              step(state, &quot;investigate_income&quot;, &quot;Mock Agent: request placeholder inspection, then request review.&quot;, per_round=True)
+101              return {&quot;needs_tool&quot;: state.get(&quot;tools_round&quot;, 0) &lt; state[&quot;review_round&quot;], &quot;investigation_open&quot;: False}
+102          assessment_id = state[&quot;assessment_id&quot;]
+103          step(state, &quot;investigate_income&quot;, f&quot;Investigator: {settings.model_label} chooses tools to find, check and classify income.&quot;, per_round=True)
+104          # The reviewer&#x27;s note from the previous round becomes this round&#x27;s instruction.
+105          record = store.get(assessment_id)
+106          prior = [r for r in store.reviews(assessment_id) if r[&quot;review_round&quot;] == state[&quot;review_round&quot;] - 1]
+107          instruction = prior[0][&quot;payload&quot;].get(&quot;note&quot;, &quot;&quot;) if prior else &quot;&quot;
+108          session_row = investigation.start_session(store, assessment_id, state[&quot;review_round&quot;], record[&quot;latest_extraction_id&quot;], instruction)
+109          needs_tool = investigation.agent_turn(store, settings, assessment_id, session_row[&quot;id&quot;], make_investigator(assessment_id))
+110          # needs_tool: there are calls to run. investigation_open: the model may take another turn.
+111          still_open = investigation.session(store, session_row[&quot;id&quot;])[&quot;status&quot;] == &quot;running&quot;
+112          return {&quot;needs_tool&quot;: needs_tool, &quot;investigation_open&quot;: still_open, &quot;investigation_session_id&quot;: session_row[&quot;id&quot;]}</code></pre></div>
+<ul>
+<li><strong>Lines 99&ndash;101:</strong> mock mode pretends to want one tool call, then stops.</li>
+<li><strong>Line 103</strong> logs progress, once per round.</li>
+<li><strong>Lines 105&ndash;107:</strong> if this is round 2 or later, the reviewer's note from the previous round ("send it back with a note") becomes this
+round's instruction to the agent.</li>
+<li><strong>Line 108:</strong> <code>start_session</code> (<code>investigation.py:320</code>) creates the session for this round, or returns the existing one if
+the node is running again. Its ID is <code>&lt;report&gt;:investigation:&lt;round&gt;</code>.</li>
+<li><strong>Line 109: the real work.</strong> <code>agent_turn(...)</code> in <code>investigation.py:1523</code> runs <em>at most one</em> model turn:
+<ol>
+<li>If the session is no longer running (finished or paused), do nothing.</li>
+<li>If calls from an earlier turn are still pending (the backend stopped before running them), <strong>do not ask the model again</strong>: go and run them.</li>
+<li>Stop the session if every call was refused for 3 turns in a row (<code>paused_refused</code>), or after 60 turns (<code>paused_turn_limit</code>).</li>
+<li>Otherwise build this turn's prompt from the database (<code>turn_content</code>: the case so far, the to-do list, turns left) and make <strong>one model call</strong>.</li>
+<li>Store the calls the model asked for, <em>before</em> running any of them, each with the ID <code>&lt;session&gt;:&lt;turn&gt;:&lt;number&gt;</code>. Only the first 5 per turn will run; the rest are marked not run, and the model is told so.</li>
+<li>If the model asked for nothing 3 times in a row, stop (<code>paused_no_action</code>).</li>
+</ol>
+It returns <code>True</code> when calls are waiting to run.</li>
+<li><strong>Line 111:</strong> is the session still running? It stops when the agent calls <code>finish</code> (which only succeeds when the to-do list has no
+blocking items) or when one of the limits above is reached.</li>
+<li><strong>Line 112</strong> returns two flags and the session ID. <code>route</code> reads the flags.</li>
+</ul>
+<h4>route: where to go after a turn</h4>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>128      # Edge from &quot;agent&quot;: run its tools, take another turn, or stop (verify first in evidence mode).
+129      def route(state):
+130          if state[&quot;needs_tool&quot;]:
+131              return &quot;tools&quot;
+132          if state.get(&quot;investigation_open&quot;):
+133              return &quot;agent&quot;
+134          return &quot;verify&quot; if real(state) and state.get(&quot;investigation_session_id&quot;) else END</code></pre></div>
+<ul>
+<li><strong>Line 130:</strong> calls are waiting, so run them (<code>tools</code>).</li>
+<li><strong>Line 132:</strong> no calls, but the session is still open, so take another turn (<code>agent</code>).</li>
+<li><strong>Line 134:</strong> the session has stopped, so run the second check (<code>verify</code>) and then end. This is the "finish rule": the model asks to
+stop, but code decides whether it may.</li>
+</ul>
+<h4>tools: run what the model asked for</h4>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>114      # Run the tool calls the model asked for (saved in the database, so a restart does not repeat finished ones).
+115      def tools(state):
+116          if not real(state):
+117              step(state, &quot;investigation_tools&quot;, &quot;Mock Tools: placeholder inspection returned; no financial facts generated.&quot;, per_round=True)
+118              return {&quot;tools_round&quot;: state[&quot;review_round&quot;], &quot;needs_tool&quot;: False}
+119          investigation.run_tools(store, settings, state[&quot;assessment_id&quot;], state[&quot;investigation_session_id&quot;])
+120          return {&quot;tools_round&quot;: state[&quot;review_round&quot;], &quot;needs_tool&quot;: False}</code></pre></div>
+<ul>
+<li><strong>Line 119: the real work.</strong> <code>run_tools(...)</code> in <code>investigation.py:1561</code> runs each <em>pending</em> call, in order, through
+<code>execute</code> (<code>investigation.py:1183</code>):
+<ol>
+<li>Check the arguments against the tool's Pydantic model. Wrong arguments are refused with the reason.</li>
+<li>Refuse the same read for the third time; for a repeated read, return the earlier result instead of reading again.</li>
+<li>Run the tool. Its own rules can refuse it too, for example an amount that does not appear in the evidence element it cites. A refusal is not an error: it goes back to the
+model as the tool result, so the model can fix it on its next turn.</li>
+<li>Save the result and mark the call done or rejected, so it never runs twice.</li>
+</ol>
+If a call was <code>finish</code> and it succeeded, the remaining calls of that turn are skipped.</li>
+<li><strong>Line 120</strong> clears <code>needs_tool</code>; the inner graph goes back to <code>agent</code> for the next turn, which sees these results.</li>
+</ul>
+<h4>verify: the second check</h4>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>122      # After the agent stops: a separate model call checks its proposals.
+123      def verify(state):
+124          step(state, &quot;investigate_income&quot;, &quot;Second check: a separate model reviews each classification and group total income part.&quot;, per_round=True)
+125          verification.verify_session(store, settings, state[&quot;assessment_id&quot;], state[&quot;investigation_session_id&quot;], make_verifier(state[&quot;assessment_id&quot;]))
+126          return {&quot;stage&quot;: &quot;investigate_income&quot;}</code></pre></div>
+<ul>
+<li><strong>Line 125: the real work.</strong> <code>verify_session(...)</code> in <code>verification.py:209</code>:
+<ol>
+<li>Runs once per finished session; if it already ran, returns the stored result.</li>
+<li>Skips if it is turned off (<code>BURSA_VERIFIER_ENABLED</code>) or there is nothing to check.</li>
+<li>Makes <strong>one model call</strong> with every classification and group-total-income part, and gets a verdict for each: agree, disagree or cannot tell.</li>
+<li>A disagreement with a suggested policy changes the classification, through the same checks the agent must pass. Any other doubt marks the item
+<em>needs review</em> with the reason. An item with no verdict is marked <em>not checked</em>. On Heineken it questioned 1 of 6 proposals.</li>
+<li>If the call fails, the run carries on to review without it, unless it is a setup problem such as a missing key, which pauses the run.</li>
+</ol></li>
+</ul>
+
+<h3>Node 5: human_review</h3>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>153      # Node 5: build what the reviewer needs to see, then pause for a person.
+154      def review(state):
+155          step(state, &quot;human_review&quot;, &quot;Waiting for a human workflow decision.&quot;, per_round=True)
+156          request = {
+157              &quot;assessment_id&quot;: state[&quot;assessment_id&quot;],
+158              &quot;review_round&quot;: state[&quot;review_round&quot;],
+159              &quot;mode&quot;: &quot;evidence&quot; if real(state) else &quot;mock&quot;,
+160              &quot;message&quot;: &quot;Review the workflow demonstration. Accept completes the mock; investigate runs another mock round.&quot;,
+161          }
+162          if real(state):
+163              session_row = investigation.session(store, state.get(&quot;investigation_session_id&quot;, &quot;&quot;)) or {}
+164              status = session_row.get(&quot;status&quot;, &quot;not_started&quot;)
+165              request[&quot;investigation&quot;] = {&quot;session_id&quot;: session_row.get(&quot;id&quot;), &quot;status&quot;: status, &quot;turns&quot;: session_row.get(&quot;turns&quot;),
+166                                          &quot;paused_reason&quot;: session_row.get(&quot;paused_reason&quot;), &quot;summary&quot;: session_row.get(&quot;summary&quot;),
+167                                          &quot;second_check&quot;: next(({&quot;status&quot;: r[&quot;status&quot;], **{k: r[&quot;data&quot;].get(k) for k in (&quot;flagged&quot;, &quot;checked&quot;, &quot;error&quot;, &quot;reason&quot;)}}
+168                                                                for r in investigation.records(store, state[&quot;assessment_id&quot;], kind=&quot;verification_run&quot;)
+169                                                                if r[&quot;data&quot;].get(&quot;session_id&quot;) == session_row.get(&quot;id&quot;)), None)}
+170              # A preview calculation of the ledger as it stands now. Nothing is frozen here.
+171              preview = reviewed.calculate(reviewed.snapshot(store, state[&quot;assessment_id&quot;]))
+172              request[&quot;ledger&quot;] = {&quot;revision&quot;: preview[&quot;ledger_revision&quot;], &quot;screening_result&quot;: preview[&quot;screening_result&quot;], &quot;ratio_percent&quot;: preview[&quot;ratio_percent&quot;],
+173                                   &quot;settled_ratio_percent&quot;: preview[&quot;settled_ratio_percent&quot;], &quot;blocking&quot;: len(preview[&quot;blocking&quot;]), &quot;undecided&quot;: len(preview[&quot;undecided&quot;])}
+174              request[&quot;message&quot;] = {
+175                  &quot;ready_for_review&quot;: &quot;The investigator has proposals ready. Decide on each figure and treatment in Review &amp; result, then accept to freeze the reviewed calculation, or send it back with a note.&quot;,
+176                  &quot;needs_evidence&quot;: &quot;The investigator is waiting for evidence the report does not contain. Check its questions and clarification drafts; send it back with a note, or accept to stop here.&quot;,
+177                  &quot;paused_turn_limit&quot;: &quot;The investigator reached its turn limit. Review what it found so far, or send it back with a note to continue.&quot;,
+178                  &quot;paused_no_action&quot;: &quot;The investigator stopped without choosing an action. Send it back with a note, or accept to stop here.&quot;,
+179                  &quot;paused_refused&quot;: &quot;The investigator stopped because every call it made for several turns was refused. Review what it found so far, or send it back with a note.&quot;,
+180              }.get(status, &quot;Investigation did not produce a session.&quot;)
+181          # interrupt() stops the graph here and saves it. On resume this node runs again from the top, and
+182          # interrupt() returns the submitted decision, so the code above must be safe to repeat.
+183          payload = interrupt(request)
+184          decision = ReviewDecision.model_validate(payload)
+185          # Reject a decision meant for another review round.
+186          if decision.review_round != state[&quot;review_round&quot;]:
+187              raise ValueError(&quot;Review round does not match the checkpoint&quot;)
+188          resume_artifact=store.evidence.artifact(state[&quot;assessment_id&quot;],&quot;human_review_input&quot;,decision.model_dump())
+189          process_step(store.evidence,&quot;review_resume_input_validated&quot;,{&quot;input_artifact_id&quot;:resume_artifact,&quot;review_round&quot;:decision.review_round,&quot;request_id&quot;:decision.request_id})
+190          store.apply_review(state[&quot;assessment_id&quot;], decision.model_dump())
+191          store.event(state[&quot;assessment_id&quot;], f&quot;review_applied:{decision.review_round}&quot;, &quot;human_review&quot;, f&quot;Human selected {decision.decision}.&quot;)
+192          # &quot;investigate&quot; starts a new round; &quot;accept&quot; goes on to the report.
+193          return {
+194              &quot;decision&quot;: decision.decision,
+195              &quot;review_round&quot;: state[&quot;review_round&quot;] + (decision.decision == &quot;investigate&quot;),
+196          }</code></pre></div>
+<ul>
+<li><strong>Line 155</strong> logs progress. <strong>Lines 156&ndash;161</strong> start the request the reviewer will see; the message is replaced below for a real report.</li>
+<li><strong>Lines 163&ndash;169</strong> describe the investigation: how the session ended, how many turns, the agent's summary and the second check's result.</li>
+<li><strong>Lines 171&ndash;173</strong> calculate a <strong>preview</strong> of the result from the ledger as it stands, without freezing anything: the screening
+result, the ratio, the ratio on settled items only, and how many items block a result or are still undecided. This is where "99.77%&ndash;100%" came from on Heineken.</li>
+<li><strong>Lines 174&ndash;180</strong> pick a message for the reviewer from how the session ended.</li>
+<li><strong>Line 183: the pause.</strong> <code>interrupt(request)</code> stops the graph, LangGraph saves a checkpoint with the request, and the status becomes
+<code>ready_for_review</code>. On resume this node runs again from line 155, and this time <code>interrupt()</code> returns the reviewer's decision. That is
+why lines 155&ndash;180 must be safe to repeat, and they are: they only read and log.</li>
+<li><strong>Lines 184&ndash;187</strong> validate the decision and refuse one meant for another round.</li>
+<li><strong>Lines 188&ndash;191</strong> keep the decision as a hashed artifact, mark it applied and log it.</li>
+<li><strong>Lines 193&ndash;196</strong> return the decision. "Investigate" adds 1 to the round, and line 227 sends the run back to node 4 with a new session;
+"accept" goes on to node 6.</li>
+<li>The reviewer's decisions on individual figures are <em>not</em> made here. They are written to the ledger through the API while the run is paused
+(<code>runtime.decide</code>). This node handles only the final accept or send back.</li>
+</ul>
+
+<h3>Node 6: calculate_and_report</h3>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>198      # Node 6: freeze the reviewed figures as a calculation version.
+199      def report(state):
+200          if real(state):
+201              # Node 6 (M5): freeze the reviewed calculation. Repeat-safe: a restarted node returns the same version.
+202              step(state, &quot;calculate_and_report&quot;, &quot;Freezing the reviewed inputs and calculating the business-income ratio (Decimal, no model).&quot;)
+203              calc = reviewed.freeze(store, state[&quot;assessment_id&quot;], &quot;workflow&quot;, f&quot;workflow:{state[&#x27;review_round&#x27;]}&quot;)
+204              return {&quot;result&quot;: reviewed.result_summary(calc)}
+205          result = {
+206              &quot;mode&quot;: &quot;mock&quot;,
+207              &quot;screening_result&quot;: &quot;insufficient_evidence&quot;,
+208              &quot;ratio&quot;: None,
+209              &quot;message&quot;: &quot;Workflow demonstration complete. Extraction, model investigation and financial screening are not implemented in M1.&quot;,
+210          }
+211          step(state, &quot;calculate_and_report&quot;, &quot;Mock complete; no ratio or compliance decision calculated.&quot;)
+212          return {&quot;result&quot;: result}</code></pre></div>
+<ul>
+<li><strong>Line 202</strong> logs progress.</li>
+<li><strong>Line 203: the real work.</strong> <code>freeze(...)</code> in <code>review.py:646</code>:
+<ol>
+<li>Looks for a calculation already frozen with the key <code>workflow:&lt;round&gt;</code>; if the node runs again, it returns that same version.</li>
+<li>Takes a <em>snapshot</em>: one plain record of every figure with the reviewer's decision on it, every classification and its decision, and the policy set. Only accepted or corrected figures count in the calculation.</li>
+<li>Calculates with <code>calculate</code> (<code>review.py:382</code>), a pure function in <code>Decimal</code>, no model: the 5% test compares
+non-compliant income &times; 100 with 5 &times; group total income, so exactly 5% fails, as the rule says.</li>
+<li>Saves it as numbered version <em>n</em> with SHA-256 hashes of the snapshot and of the result, so it can be replayed and checked later.</li>
+</ol></li>
+<li><strong>Line 204</strong> returns a short summary as the run's result. On Heineken: version 1, fails at 100.00%, from ledger revision 11.</li>
+<li><strong>Lines 205&ndash;212:</strong> mock mode returns a fixed "insufficient evidence" result and calculates nothing.</li>
+</ul>
+
+<h3>Wiring it together</h3>
+<div class="code"><div class="codehead"><a href="https://github.com/CheaHao/bursa/blob/master/backend/bursa/workflow.py" target="_blank" rel="noopener noreferrer">backend/bursa/workflow.py</a></div><pre><code>214      # Wire up the outer graph. The one conditional edge is the human&#x27;s choice after review.
+215      graph = StateGraph(AssessmentState)
+216      graph.add_node(&quot;ingest_report&quot;, traced(&quot;ingest_report&quot;, ingest))
+217      graph.add_node(&quot;prepare_evidence&quot;, traced(&quot;prepare_evidence&quot;, prepare))
+218      graph.add_node(&quot;map_and_review_coverage&quot;, traced(&quot;map_and_review_coverage&quot;, coverage))
+219      graph.add_node(&quot;investigate_income&quot;, traced(&quot;investigate_income&quot;, investigate))
+220      graph.add_node(&quot;human_review&quot;, traced(&quot;human_review&quot;, review))
+221      graph.add_node(&quot;calculate_and_report&quot;, traced(&quot;calculate_and_report&quot;, report))
+222      graph.add_edge(START, &quot;ingest_report&quot;)
+223      graph.add_edge(&quot;ingest_report&quot;, &quot;prepare_evidence&quot;)
+224      graph.add_edge(&quot;prepare_evidence&quot;, &quot;map_and_review_coverage&quot;)
+225      graph.add_edge(&quot;map_and_review_coverage&quot;, &quot;investigate_income&quot;)
+226      graph.add_edge(&quot;investigate_income&quot;, &quot;human_review&quot;)
+227      graph.add_conditional_edges(&quot;human_review&quot;, lambda state: &quot;investigate_income&quot; if state[&quot;decision&quot;] == &quot;investigate&quot; else &quot;calculate_and_report&quot;)
+228      graph.add_edge(&quot;calculate_and_report&quot;, END)
+229      return graph.compile(checkpointer=checkpointer)</code></pre></div>
+<ul>
+<li><strong>Lines 216&ndash;221</strong> add the six nodes, each wrapped by <code>traced</code>.</li>
+<li><strong>Lines 222&ndash;226</strong> chain them in a straight line.</li>
+<li><strong>Line 227</strong> is the only branch in the outer graph: after review, back to node 4 or on to node 6.</li>
+<li><strong>Line 229</strong> compiles the graph with the checkpointer, which turns on a save after every node (see 4.1).</li>
+</ul>
+<aside class="ask"><strong>An interviewer may ask:</strong> Why is each node such a thin wrapper? &mdash; So the graph shows only the process: order, branches, pauses. The domain work lives in modules that can be tested without LangGraph, and a node can be retried safely because every module function is repeat-safe by its own key.</aside>
+</section><section id="walkthrough"><span class="lvtag">Level 4.3</span><h2>The Whole Run, Step by Step</h2>
+<p>The whole run from the top, in the order the code actually calls things: 62 steps from the Run button to &ldquo;completed&rdquo;, through every node and the module functions each one calls. Read it once end to end; then use it as an index into <a href="#nodes">4.2</a> and the Level 5 stages.</p>
+<h3>A. Before the graph: starting a run</h3>
+<ol start="1">
+<li>You click <strong>Run</strong>. The browser sends <code>POST /assessments/{id}/run</code> to <code>app.py</code>.</li>
+<li>The API calls <code>Runtime.start()</code> in <code>runtime.py</code>. It checks the report can start, for example that it isn't already completed or paused for review.</li>
+<li><code>start()</code> calls <code>_submit()</code>. That sets the status to <code>running</code> and hands the job to the single background worker thread. The API answers at once, with 202.</li>
+<li>On the worker thread, <code>_execute()</code> opens a trace span for the whole run and calls <code>_execute_graph()</code>.</li>
+<li><code>_execute_graph()</code> calls <code>open_graph()</code> in <code>workflow.py</code>. That opens <code>data/checkpoints.sqlite3</code> and calls <code>build_graph()</code>, which defines the six nodes and compiles them with the checkpointer.</li>
+<li><code>_execute_graph()</code> reads the checkpoint with <code>get_state()</code>. For a new report it's empty, so it calls <code>graph.invoke()</code> with the starting state: report ID, round 1.</li>
+</ol>
+<h3>B. Node 1: <code>ingest</code> (<code>workflow.py:76</code>)</h3>
+<ol start="7">
+<li>LangGraph runs node 1, wrapped by <code>traced()</code> so it gets its own span.</li>
+<li><code>ingest</code> only calls <code>step()</code>, which logs "Original report registered" and sets the stage. The real checks already happened at upload: PDF header, 50 MB limit, SHA-256 hash.</li>
+<li>LangGraph saves <strong>checkpoint 1</strong> and moves to node 2.</li>
+</ol>
+<h3>C. Node 2: <code>prepare</code> (<code>workflow.py:80</code>), then <code>extraction.py</code></h3>
+<ol start="10">
+<li><code>prepare</code> checks <code>real(state)</code> (evidence mode), calls <code>step()</code> to log progress, then calls **<code>extract()</code>** (<code>extraction.py:259</code>).</li>
+<li><code>extract()</code> calls **<code>extraction_config()</code>**, which lists every setting that changes the output (backend, Docling version, adapter version).</li>
+<li>It calls **<code>config_fingerprint()</code>**, which hashes the PDF's SHA-256 together with that config.</li>
+<li>It looks for a finished extraction run with the same fingerprint. <strong>If one exists, it reuses it and returns its ID.</strong> This is how a resumed run skips the 15 minutes.</li>
+<li>Otherwise it creates a new extraction run (status <code>running</code>). It re-hashes the PDF on disk and refuses to go on if the hash has changed (an integrity check).</li>
+<li>It calls **<code>native_extract()</code>** (<code>extraction.py:67</code>). This opens the PDF with <strong>pdfplumber</strong> and goes page by page: it reads every word with its exact position; groups the words into headings, paragraphs and lines; finds tables, using <code>is_layout_table()</code> to skip "tables" that are only page layout; puts every number in its own "value" item with its own box; and gives each page a status: successful, blank, partial (images) or failed.</li>
+<li>It calls **<code>docling_extract()</code>** (<code>extraction.py:154</code>). This runs <strong>Docling</strong>, without OCR and with table structure, to get the document's structure: headings, paragraphs, and tables with rows and columns. A table that sits on one page also gets one item per cell, linked to its row and column headers.</li>
+<li>Back in <code>extract()</code>, the <strong>join</strong>: it keeps both sets of items. Each pdfplumber number is attached to the Docling table cell whose box contains it, so a number knows its row and column. If Docling fails, pdfplumber's items are kept on their own and the pages are marked partial.</li>
+<li>Pages with text that Docling produced nothing for are marked partial, through **<code>flag_page()</code>**.</li>
+<li>It calls **<code>undecodable_pages()</code>**, which finds pages whose text came out as <code>(cid:N)</code> codes. On Heineken these were pages 134–139, marked partial with "read this page in the PDF".</li>
+<li>It saves the whole raw output as one hashed JSON artifact.</li>
+<li>It saves every page, then every item, through **<code>insert_elements()</code>** (<code>evidence_store.py:129</code>). That writes each item to the <code>evidence</code> table and to the <code>evidence_search</code> keyword index (FTS5), which the agent's search tool uses later.</li>
+<li>It marks the run <code>completed</code> (or <code>partial</code> if any page wasn't fully read), and returns the <strong>extraction run ID</strong>.</li>
+<li><code>prepare</code> returns only that ID. LangGraph saves <strong>checkpoint 2</strong> and moves to node 3.</li>
+</ol>
+<h3>D. Node 3: <code>coverage</code> (<code>workflow.py:89</code>), then <code>coverage.py</code></h3>
+<ol start="24">
+<li><code>coverage</code> logs progress and calls **<code>run_coverage()</code>** (<code>coverage.py:266</code>) with the extraction run ID from the state.</li>
+<li><code>run_coverage()</code> calls **<code>prompt_version()</code>**, then builds a fingerprint from: extraction run, prompt version, scope version, model and batch size.</li>
+<li>It continues an earlier coverage run with that fingerprint, or creates a new one.</li>
+<li>It loads every item that needs a look from the extraction run.</li>
+<li>It calls **<code>coverage_scope()</code>** (<code>coverage.py:165</code>). That uses **<code>furniture_ids()</code>** to drop repeated page furniture (short text repeated on many pages, such as headers) and also drops exact duplicates. On Heineken, 9,179 of 12,221 were dropped this way, without a model.</li>
+<li>It calls **<code>review_units()</code>** (<code>coverage.py:196</code>), which splits any item longer than 7,000 characters into parts, "part 1 of 2", without losing a character.</li>
+<li>It calls **<code>pack_batches()</code>** (<code>coverage.py:230</code>), which packs the units into batches of up to 36,000 characters for Haiku and never splits one item's parts across two batches. Heineken needed 47.</li>
+<li>For each batch, in order: <b>a.</b> it makes the batch ID (<code>&lt;coverage run&gt;:batch&lt;n&gt;</code>) and a hash of the batch's content; <b>b.</b> if that batch already succeeded with the same hash, it reuses the stored answer, which is how a rerun skips batches already done; <b>c.</b> otherwise it sends the batch to **<code>HaikuReviewer.review()</code>** (<code>coverage.py:62</code>), which builds a request that forces one tool, <code>record_coverage</code>, opens a client through the LiteLLM gateway with **<code>llm.anthropic_client()</code>** tagged with the report and step, counts the tokens first and raises <code>RequestTooLarge</code> if the batch is too big, makes <strong>one Haiku call</strong>, and raises <code>OutputTooLong</code> if the answer was cut off; <b>d.</b> if the batch was too big or its answer too long, it's halved at the nearest item boundary with **<code>split_point()</code><strong> and each half is sent separately; <b>e.</b> it checks the answer: answers for units not in the batch are thrown away, a unit answered twice </strong>rejects the whole batch**, and sections must point to items in the batch; <b>f.</b> it saves the batch as <code>completed</code>, or <code>partial</code> if some units got no answer.</li>
+<li>It combines the parts into <strong>one label per item</strong>. The most cautious label wins: uncertain, then relevant, then context, then apparently unrelated. An item with a part missing becomes <code>unreviewed</code>.</li>
+<li>It saves the dropped items with their reasons, so every item has a label.</li>
+<li>It marks the run <code>completed</code>, or <code>partial</code> if anything is unreviewed or any page wasn't fully read. It calls **<code>coverage_summary()</code><strong> for the counts and returns the </strong>coverage run ID**.</li>
+<li>LangGraph saves <strong>checkpoint 3</strong> and moves to node 4.</li>
+</ol>
+<h3>E. Node 4: <code>investigate</code> (<code>workflow.py:149</code>), then <code>investigation.py</code> and <code>verification.py</code></h3>
+<ol start="36">
+<li><code>investigate</code> runs the inner graph: <code>agent</code>, then <code>route</code>, then <code>tools</code> or <code>agent</code> or <code>verify</code>.</li>
+<li>**<code>agent</code>** (<code>workflow.py:98</code>) logs progress and takes the reviewer's note from the last round, if any.</li>
+<li>It calls **<code>start_session()</code>** (<code>investigation.py:320</code>), which creates or reopens the session <code>&lt;report&gt;:investigation:&lt;round&gt;</code>.</li>
+<li>It calls **<code>agent_turn()</code>** (<code>investigation.py:1523</code>): <b>a.</b> if the session isn't running, it returns "no tools"; <b>b.</b> it looks up the turn's calls with **<code>calls()</code><strong>, and if some are still pending from a stop, it returns "run them", without a model call; <b>c.</b> it checks </strong><code>refused_streak()</code><strong> (3 fully refused turns) and the 60-turn limit, and pauses the session if either is hit; <b>d.</b> it builds the prompt with </strong><code>turn_content()</code>** (<code>investigation.py:1476</code>), which calls **<code>case_summary()</code><strong> (every proposal so far, briefly), </strong><code>reading_log()</code><strong> (what was already read and searched) and </strong><code>turn_to_do()</code><strong> → </strong><code>to_do()</code><strong> (open work worked out by code, blocking items first), plus the last tool results, turn number and turns left; <b>e.</b> it calls </strong><code>HaikuInvestigator.turn()</code>** (<code>investigation.py:1243</code>): one Haiku call through the gateway with the 21 tool definitions from **<code>tool_definitions()</code>** and <code>tool_choice: any</code>, returning the tool calls; <b>f.</b> it stores the calls in <code>inv_calls</code> <em>before</em> running them: the first 5 as <code>pending</code>, the rest as <code>not_run</code>; <b>g.</b> it counts empty turns, and 3 in a row pauses the session.</li>
+<li>**<code>route</code>** (<code>workflow.py:129</code>): calls waiting means <code>tools</code>; still running means <code>agent</code>; otherwise <code>verify</code>.</li>
+<li>**<code>tools</code><strong> calls </strong><code>run_tools()</code>** (<code>investigation.py:1561</code>), which calls **<code>execute()</code>** (<code>investigation.py:1183</code>) for each pending call: <b>a.</b> it validates the arguments with the tool's Pydantic class, e.g. <code>ProposeIncomeFact</code>; <b>b.</b> it checks **<code>repeated_read()</code><strong>: a repeated read gets its earlier result back, and a third identical read is refused; <b>c.</b> it calls the matching </strong><code>Toolbox</code>** method (<code>investigation.py:377</code>), for example <code>search_evidence</code>, <code>read_page</code>, <code>propose_income_fact</code> or <code>finish</code>, which runs the domain checks (IDs exist, the amount appears in the cited item, the currency matches, <code>finish</code> is refused while blocking to-dos remain) and then stores the proposal; <b>d.</b> a failed check raises <code>ToolRejected</code>, and the reason becomes the tool result the model sees next turn; <b>e.</b> it saves each result and marks the call done or rejected.</li>
+<li>The inner graph goes back to <code>agent</code> for the next turn. This repeats until <code>finish</code> succeeds or a limit pauses the session. Heineken took 11 turns.</li>
+<li>**<code>verify</code><strong> calls </strong><code>verify_session()</code>** (<code>verification.py:209</code>): <b>a.</b> if the second check already ran for this session, it returns the stored result; <b>b.</b> it calls **<code>packet()</code>** (<code>verification.py:62</code>), which gathers each classification and group-total-income part, with the figure, the policy text and the cited evidence; <b>c.</b> it calls **<code>ModelVerifier.check()</code>** (<code>verification.py:135</code>): one model call that returns a verdict per item (agree, disagree or cannot tell); <b>d.</b> for a disagreement with a suggested policy, it calls **<code>change()</code>** (<code>verification.py:178</code>), which reclassifies the item through the same checks the agent faces, and any other doubt marks the item <code>needs_review</code>; <b>e.</b> it records the run: what was checked, changed and flagged.</li>
+<li>The inner graph ends. LangGraph saves <strong>checkpoint 4</strong> and moves to node 5.</li>
+</ol>
+<h3>F. Node 5: <code>review</code> (<code>workflow.py:154</code>), then <code>review.py</code></h3>
+<ol start="45">
+<li><code>review</code> logs progress and gathers how the session ended and the second check's result.</li>
+<li>It calls **<code>snapshot()</code>** (<code>review.py:285</code>) and **<code>calculate()</code>** (<code>review.py:382</code>) for a <strong>preview</strong> of the ratio. On Heineken: 99.77%–100%, with 1 item undecided.</li>
+<li>It calls **<code>interrupt(request)</code>** (line 183). LangGraph saves the pause in the checkpoint, and <code>invoke()</code> returns to <code>runtime.py</code>.</li>
+<li><code>_snapshot_outcome()</code> in <code>runtime.py</code> sees the pause and sets <code>ready_for_review</code>. The worker is free.</li>
+<li>While paused, you decide on each figure. Each decision goes through <code>Runtime.decide()</code>, then **<code>review.decide()</code>** (<code>review.py:240</code>), which uses **<code>validate()</code>** and appends to the ledger, raising the revision.</li>
+<li>You click <strong>Accept</strong>. <code>Runtime.review()</code> checks the round and the ledger revision, saves the decision with <code>reserve_review()</code> and submits the run again.</li>
+<li><code>_execute_graph()</code> sees the pause and your saved decision, and calls <code>invoke(Command(resume=decision))</code>.</li>
+<li>Node 5 runs again from the top. This time <code>interrupt()</code> <strong>returns your decision</strong>. It's validated, stored as an artifact and marked applied.</li>
+<li>"Accept" goes to node 6. "Investigate" adds 1 to the round and goes back to node 4 (step 36).</li>
+</ol>
+<h3>G. Node 6: <code>report</code> (<code>workflow.py:199</code>), then <code>review.py</code></h3>
+<ol start="54">
+<li><code>report</code> logs progress and calls **<code>freeze()</code>** (<code>review.py:646</code>) with the key <code>workflow:&lt;round&gt;</code>.</li>
+<li><code>freeze()</code> looks for a calculation already frozen with that key, and returns it if the node is running again.</li>
+<li>It calls **<code>snapshot()</code>**: every figure with your decision on it, every classification and its decision, and the policy set.</li>
+<li>It calls **<code>calculate()</code>**: Decimal arithmetic, no model. The 5% test compares non-compliant income × 100 with 5 × group total income, so exactly 5% fails.</li>
+<li>It saves the result as a numbered version, with SHA-256 hashes from **<code>canonical()</code><strong> and </strong><code>sha()</code><strong>, and returns it through </strong><code>calculation()</code>**.</li>
+<li><code>report</code> calls **<code>result_summary()</code>** (<code>review.py:702</code>) and returns it as the run's result. On Heineken: version 1, fails at 100.00%.</li>
+<li>The graph reaches the end. LangGraph saves the final checkpoint, and <code>invoke()</code> returns.</li>
+</ol>
+<h3>H. Back in runtime.py</h3>
+<ol start="61">
+<li><code>_snapshot_outcome()</code> sees no next node and a result, so the status becomes <code>completed</code>.</li>
+<li><code>_execute()</code> closes the run's trace, <em>then</em> publishes the status, <em>then</em> frees the worker. Anyone who sees "completed" also sees a finished trace.</li>
+</ol>
+<aside class="ask"><strong>An interviewer may ask:</strong> Walk me through what happens when I click Run. &mdash; The API hands the job to one worker thread and returns 202. The worker invokes the LangGraph graph with the report ID as thread: ingest, prepare (pdfplumber + Docling, joined and indexed), coverage (every part labelled in batches by Haiku), investigate (the agent loop with checked tools, then one critic pass), then review pauses with interrupt() for a person. Accept resumes the graph; report freezes a Decimal calculation with hashes. A checkpoint is saved after every node, so a crash resumes where it stopped.</aside>
 </section><section id="ingest"><span class="lvtag">Level 5.1</span><h2>Stage: Upload and Node 1</h2>
 <p>Upload is an HTTP call, not a graph node: <code>POST /assessments</code> with the PDF, the company name and the financial year end.</p>
 <ul>
@@ -488,6 +1130,58 @@ project follows: start with the simplest thing that works, and add autonomy only
 </ul>
 <aside class="tip"><strong>Say it like this:</strong> I give the model autonomy only where the steps can't be known in advance: finding the evidence. Whatever has to be exact, ordered or accountable is code or a person. The agent is bounded by its tools, by checks on every call, by loop limits and by a to-do list it can't argue with.</aside>
 <aside class="ask"><strong>An interviewer may ask:</strong> When would you not use an agent? &mdash; When the steps are known. Here the order of the stages is fixed, so it's a graph; the arithmetic must be exact, so it's code; the decision must be accountable, so it's a person. Only the search for evidence is open-ended, so only that is an agent.</aside>
+</section><section id="rag"><span class="lvtag">Level 6.9</span><h2>Retrieval: RAG, and What We Do Instead</h2>
+<p>A common question: &ldquo;Does this app use RAG? Should it?&rdquo; The short answer is that it uses <strong>agentic retrieval over a keyword index</strong>, not vector RAG, and that this is a choice with a clear point at which it would change.</p>
+
+<h3>Does the app use RAG?</h3>
+<p><strong>In the broad sense, yes.</strong> RAG means the model looks up text from a store and answers from what it found, not from memory. The investigator agent does that: every claim must cite an evidence item, and code refuses the claim if the cited item doesn't contain the figure. It finds text with tools:</p>
+<ul>
+<li><code>search_evidence</code>: keyword search over the <code>evidence_search</code> FTS5 table (26,166 items for Heineken), ranked with BM25.</li>
+<li><code>read_page</code>, <code>find_note</code>, <code>read_element</code>: go to a page or follow a note number, the way a person would.</li>
+<li><code>list_coverage</code>: the items coverage already labelled relevant or uncertain.</li>
+</ul>
+<p><strong>In the narrow sense, no.</strong> There are no embeddings, no vector database and no search by meaning. Level 8 records this as a design decision.</p>
+
+<h3>Would vector RAG be better here?</h3>
+<p>Not for the task as it is today. It would add cost and risk and fix a problem the live runs never showed.</p>
+<ol>
+<li><strong>The agent looks for exact things:</strong> a figure (&ldquo;1,234&rdquo;), a note number, a line label. Keyword search matches those exactly.</li>
+<li><strong>The bigger risk is missing something, and coverage already handles that.</strong> Top-k retrieval returns the best few matches and can quietly miss an income line. Coverage labels every part of the report.</li>
+<li><strong>It is easier to trust:</strong> &ldquo;found because it contains &lsquo;dividend income&rsquo;&rdquo; is checkable; a similarity score of 0.82 is not.</li>
+<li><strong>No evidence of the problem:</strong> in 13 live runs, failures came from model slips (such as the d5255 unit-ID typo), limits and unreadable pages, never from search missing differently worded text.</li>
+<li><strong>Cost:</strong> an embedding step per report, extra storage, another model to manage.</li>
+</ol>
+
+<h3>But legal teams use RAG, and legal work needs precision too</h3>
+<p>Fair challenge, and &ldquo;RAG means imprecise&rdquo; is too strong. Legal RAG works because:</p>
+<ul>
+<li><strong>The corpus is huge</strong>: thousands of cases or contracts cannot all be read, so retrieving a few passages is the only practical option.</li>
+<li><strong>Wording varies a lot</strong>: the clause that answers &ldquo;can the landlord end the lease early?&rdquo; may be headed &ldquo;Termination&rdquo; and share no words with the question.</li>
+<li><strong>Precision comes from later steps, not the vectors</strong>: hybrid search (keywords plus vectors), a reranker, answers that must cite their source, often a human check. That is the same idea as our citation check.</li>
+</ul>
+<p>What really differs is the shape of the task:</p>
+<div class="tw"><table class=""><thead><tr><th></th><th>Legal Q&amp;A</th><th>Bursa screening</th></tr></thead><tbody><tr><td>Question</td><td>Find what is relevant to this question</td><td>Find <strong>every</strong> income item in this report</td></tr><tr><td>Size</td><td>Thousands of documents</td><td>One report, about 150 pages</td></tr><tr><td>Worst failure</td><td>A weaker answer</td><td>A missed income line, so a wrong pass or fail</td></tr></tbody></table></div>
+<p>Top-k retrieval suits &ldquo;find the relevant few&rdquo;, not &ldquo;find all of them&rdquo;. Here completeness comes from coverage reading every part; retrieval only helps the agent navigate afterwards.</p>
+<p><strong>So RAG can be used here, and would not be wrong.</strong> Hybrid search inside <code>search_evidence</code> is a reasonable improvement. It would earn its cost when:</p>
+<ul>
+<li>reports use very different wording (&ldquo;turnover&rdquo; for revenue) or another language, such as Malay;</li>
+<li>the app searches across many reports (&ldquo;which listed companies earn rental income?&rdquo;), which is the legal-style problem;</li>
+<li>logs show the agent often searching, finding nothing and falling back to reading pages.</li>
+</ul>
+<p>Even then the move would be <strong>hybrid</strong> (keyword plus vectors, rankings merged), not replacing keyword search. The embeddings table would sit next to the FTS5 index, filled during extraction, using a local Ollama model or one served by the LiteLLM gateway.</p>
+
+<h3>Our method instead: read everything, then investigate with tools</h3>
+<div class="tw"><table class=""><thead><tr><th>Layer</th><th>Classic RAG step it replaces</th><th>What we do</th></tr></thead><tbody><tr><td>1. Coverage (node 3)</td><td>Retrieve the top k</td><td>Code drops duplicates and page furniture (Heineken: 12,221 items to about 3,000); Haiku reads <strong>all</strong> the rest in 47 batches and labels each relevant, context, uncertain or apparently unrelated, with a reason. Every part is looked at, though nothing yet forces the agent to use every relevant label: see <a href="#flaws">10.1</a>.</td></tr><tr><td>2. Agentic navigation (node 4)</td><td>Stuff retrieved passages into the prompt</td><td>No pre-filled context. Each turn the agent picks tools like an analyst: <code>list_coverage</code> (everything marked relevant), <code>search_evidence</code> (Ctrl+F), <code>find_note</code> (go to Note 5), <code>read_page</code> / <code>read_element</code>. Code's to-do list says what is still open.</td></tr><tr><td>3. Checked citations</td><td>Trust the generated answer</td><td>Every proposed figure cites an evidence item; code checks it exists, the amount appears in it and the currency matches, or refuses. Then a second model check, a human decision and Decimal arithmetic.</td></tr></tbody></table></div>
+<p>Classic RAG: retrieve, stuff, generate. Ours: read and label everything, navigate with tools, verify every citation in code. Layer 2 is often called <strong>agentic retrieval</strong> or agentic search: the model drives retrieval through tool calls, much as a coding agent explores a codebase with grep and file reads instead of a vector index.</p>
+
+<h3>How does the agent use the tools correctly?</h3>
+<p>It is not trusted to. The design <strong>guides</strong> it, <strong>refuses</strong> wrong results, and <strong>catches</strong> what slips through.</p>
+<div class="tw"><table class=""><thead><tr><th>Layer</th><th>Mechanism</th><th>Where</th></tr></thead><tbody><tr><td>1. Guidance before each call</td><td>21 tool definitions with strict Pydantic schemas (bad arguments refused before running); a to-do list worked out by code, blocking items first; the case summary and reading log so it does not repeat itself; coverage labels as a map.</td><td><code>tool_definitions()</code>, <code>to_do()</code>, <code>case_summary()</code>, <code>reading_log()</code>, <code>turn_content()</code></td></tr><tr><td>2. Wrong results refused</td><td>Cited evidence must exist, contain the amount and match the currency, or the call raises <code>ToolRejected</code>. The reason (&ldquo;amount does not appear in the cited evidence element&rdquo;) is the next turn's tool result, so the model corrects itself: the ReAct loop. <code>finish</code> is refused while blocking to-dos remain.</td><td><code>Toolbox</code>, <code>execute()</code></td></tr><tr><td>3. Loops stopped</td><td>A repeated identical read returns its earlier result; the third is refused. At most 5 calls run per turn. 3 fully refused turns, 3 empty turns or 60 turns pause the session for a person.</td><td><code>repeated_read()</code>, <code>refused_streak()</code>, <code>agent_turn()</code></td></tr><tr><td>4. Caught later</td><td>The second check reviews every classification against its evidence (reclassify or <code>needs_review</code>); a person approves each figure; the calculation is Decimal code.</td><td><code>verify_session()</code>, review, <code>calculate()</code></td></tr></tbody></table></div>
+<p><strong>Honestly, it does not always get it right.</strong> In a Heineken rerun, 6 calls were refused and the session ended <code>needs_evidence</code>; in a local qwen test one turn made no call at all. The design does not stop mistakes. It makes sure a mistake <strong>cannot become a wrong number unnoticed</strong>: each becomes a refusal, a pause, a flag or a human decision.</p>
+
+<aside class="tip"><strong>Say it like this:</strong> RAG solves &lsquo;find the relevant few in a huge corpus&rsquo;. My problem is &lsquo;find every income line in one document&rsquo;, so completeness comes from coverage reading every part, and retrieval only helps the agent navigate, with keyword search and page and note tools. I don&rsquo;t rely on the model using tools well: code gives it a to-do list, validates every argument and checks every citation, refusals feed back into the next turn, and limits pause it rather than let it guess. I&rsquo;d add hybrid search for varied wording or for searching across reports.</aside>
+<aside class="ask"><strong>An interviewer may ask:</strong> Why not just use RAG? &mdash; Because top-k retrieval can miss an item, and missing one income line can flip the result. Coverage reads everything; retrieval is only for navigation, and exact keyword matches suit figures and note numbers. Hybrid search is the upgrade path, not a replacement.</aside>
+<aside class="ask"><strong>An interviewer may ask:</strong> How do you know the agent used the tools correctly? &mdash; I don&rsquo;t assume it did. Schemas reject bad arguments, code checks every citation against the source, refusals become feedback, limits pause loops, and a critic plus a person review the result before a deterministic calculation.</aside>
 </section><section id="functions"><span class="lvtag">Level 7</span><h2>Function Level: The Code That Matters</h2>
 <p>These are the functions to know by name. Excerpts are trimmed (<code>…</code>) but otherwise the real code.</p>
 
@@ -751,6 +1445,64 @@ explanation says 'malt liquor'. The principle: no model can be made never wrong,
 <li><strong>Riskiest items first</strong> in the reviewer's list.</li>
 <li><strong>Last year's decisions as hints</strong> for the same company.</li>
 </ol>
+</section><section id="flaws"><span class="lvtag">Level 10.1</span><h2>Known Design Flaws</h2>
+<p>An honest review of where the design can still give a wrong result. They were found by reading the code, not by reproducing them in a run. They are ranked by whether they can cause the worst outcome, a <strong>false pass</strong>.</p>
+
+<h3>Why a false pass is the worst mistake</h3>
+<p>The screening exists to keep investors out of companies that earn too much from forbidden activities. The test is a fraction: non-compliant income &divide; group total income, failing at 5% or more.</p>
+<div class="tw"><table class=""><thead><tr><th>Error</th><th>What happens</th><th>How bad</th></tr></thead><tbody><tr><td>False fail (too much counted as non-compliant)</td><td>A compliant company is excluded</td><td>Costly, but safe for the investor</td></tr><tr><td>False pass (non-compliant income missed, or total income too high)</td><td>A non-compliant company is approved</td><td>The one mistake the screening is supposed to prevent</td></tr></tbody></table></div>
+<p>A worked example: true group total income RM 500m, with RM 5m of interest found and RM 25m of interest never read.</p>
+<div class="tw"><table class=""><thead><tr><th></th><th>Non-compliant</th><th>Total income</th><th>Ratio</th><th>Result</th></tr></thead><tbody><tr><td>Correct</td><td>5 + 25 = 30</td><td>500</td><td>6%</td><td>Fail</td></tr><tr><td>The agent's</td><td>5 only</td><td>500</td><td>1%</td><td>Pass</td></tr></tbody></table></div>
+<p>The agent didn't get any number wrong; it never put the RM 25m in the pile. Group total income is one line the agent must find before <code>finish</code>, so the bottom of the fraction is checked; every non-compliant line has to be found one by one, so the top is only as complete as the agent's reading.</p>
+
+<h3>Flaw 1: coverage labels everything, but nothing checks the agent used the labels</h3>
+<p>Coverage makes sure every part of the report is <strong>looked at and labelled</strong>, and gaps block the result (<code>review.py:548-558</code>). But the agent is only <em>told</em> to use the labels: one line of its system prompt, <code>investigation.py:107</code>, &ldquo;Start from the coverage review: relevant and uncertain items show where income is disclosed&rdquo;. The very next line says &ldquo;Be economical&rdquo;.</p>
+<ul>
+<li><code>list_coverage</code> only <em>shows</em> items, 30 at a time; the agent chooses whether to call it and how far to page.</li>
+<li><code>to_do()</code>, which blocks <code>finish</code>, has no rule about coverage items. It blocks on figures (total income found, every figure classified), not on relevant items left unread.</li>
+<li><code>search_evidence</code> searches <em>all</em> items, deliberately, and tags each hit with its label; it is not limited to the relevant ones.</li>
+</ul>
+<p><strong>Effect:</strong> a relevant or uncertain item holding non-compliant income can be ignored and nobody is told. The second check reviews only recorded figures, and the reviewer sees only what the agent recorded. <strong>How often:</strong> not measured.</p>
+<p><strong>Why it happened:</strong> coverage was designed as a guarantee over the <em>reading</em>, and the finish checks around the <em>figures</em>. The link, &ldquo;every relevant item used or dismissed&rdquo;, fell between them.</p>
+<p><strong>Fix:</strong> before <code>finish</code>, every <code>relevant</code> and <code>uncertain</code> item must be cited by a recorded figure or dismissed with a reason through a small tool, and the dismissals are shown to the reviewer. It turns coverage from a map into a checklist, at the cost of more turns.</p>
+
+<h3>Flaw 2: year and column are not checked</h3>
+<p>The amount check (<code>investigation.py:583-585</code>) asks only whether the number appears <em>anywhere</em> in the cited item. If the agent cites a whole table, that includes the prior-year column. The period is whatever the agent states; the final check only compares the agent's labels with each other.</p>
+<p><strong>Scenario:</strong> interest income is RM 30m this year and RM 3m last year. The agent cites the table with 3 and labels it FY2025. The check passes and the non-compliant income is too low: a possible false pass.</p>
+<p><strong>Fix:</strong> require the cell rather than the whole table, and check its column header matches the stated period.</p>
+
+<h3>Flaw 3: the minus sign is ignored</h3>
+<p>The check compares absolute values (<code>abs(amount) not in printed</code>). &ldquo;(1,234)&rdquo; parses as negative, but proposing <code>1,234</code> still passes. Group total income includes the share of profit of associates, which is often a loss.</p>
+<p><strong>Scenario:</strong> a share of loss of RM 50m recorded as +50m makes total income RM 100m too high and the ratio too low: a possible false pass.</p>
+<p><strong>Fix:</strong> compare signed values, so a bracketed figure must be proposed as negative.</p>
+
+<h3>Flaw 4: the unit is not checked</h3>
+<p>The unit (units, thousands, millions) is chosen by the agent (<code>investigation.py:181</code>). Currency is checked against the page (<code>check_currency</code>, line 603), but no check compares the unit with the &ldquo;RM'000&rdquo; header. A non-compliant figure labelled <code>units</code> when it is in thousands is 1,000 times too small: a possible false pass. <code>reconcile</code> catches mixed units, but only if the agent calls it.</p>
+<p><strong>Fix:</strong> find the unit header in the table or on the page, as the currency check does, and refuse a mismatch.</p>
+
+<h3>Flaw 5: the same income counted twice from different places</h3>
+<p>Double counting is caught only for the same item with the same amount (<code>investigation.py:968-972</code>), or the same fact used twice in total income. The same income taken from two places, the statement line and the matching note line, is not caught.</p>
+<ul>
+<li>Twice in the non-compliant pile: ratio too high, a false fail (safe).</li>
+<li>Twice in group total income: total too high, a possible <strong>false pass</strong>. The company's own stated total catches it, but only if the report has a Shariah disclosure.</li>
+</ul>
+<p><strong>Fix:</strong> require <code>reconcile</code> when figures come from a total and its note breakdown, or flag equal amounts on different pages.</p>
+
+<h3>Flaw 6: the safety checks only see what the agent recorded</h3>
+<ul>
+<li>The <strong>second check</strong> reviews recorded figures in one pass. It cannot notice something missing.</li>
+<li>The <strong>human reviewer</strong> gets a ready-made case: figures, evidence and a preview ratio. That invites approval without a hard look (automation bias), and nothing shows them unused relevant items or which column a figure came from.</li>
+<li>The <strong>company's own disclosure</strong> is the main net for flaws 1&ndash;5, through the non-compliant and total-income comparisons. Many reports have none, and then most false-pass protection disappears.</li>
+</ul>
+
+<h3>Reliability, not correctness</h3>
+<p>One mistyped unit ID rejects a whole coverage batch (Heineken batch 24: Haiku wrote <code>d5255</code> for <code>d5055</code>). Rejecting is correct, since the answer can't be trusted, but it wastes a 36,000-character batch and a rerun may repeat it. Short per-batch IDs (<code>u1</code>, <code>u2</code>, &hellip;) would make such typos much rarer.</p>
+
+<h3>Fixes, cheapest first</h3>
+<div class="tw"><table class=""><thead><tr><th>Flaw</th><th>Fix</th><th>Risk it removes</th></tr></thead><tbody><tr><td>3. Sign</td><td>Compare signed values</td><td>A loss counted as income</td></tr><tr><td>4. Unit</td><td>Check the unit header like the currency</td><td>1,000&times; errors</td></tr><tr><td>2. Period</td><td>Cite the cell; check the column header</td><td>Prior-year figures</td></tr><tr><td>5. Double count</td><td>Require reconcile for total-and-breakdown pairs</td><td>Inflated total income</td></tr><tr><td>1. Coverage gap</td><td>Every relevant or uncertain item cited or dismissed before finish</td><td>Skipped income lines</td></tr><tr><td>Batch typo</td><td>Short per-batch unit IDs</td><td>Wasted coverage batches</td></tr></tbody></table></div>
+
+<aside class="tip"><strong>Say it like this:</strong> The guardrails check each figure against its own citation, but not that the citation is the right one: right year, right sign, right unit, not counted twice. Nor that every relevant item was used. The company's own disclosure is the main safety net for those, and not every report has one. The fixes are cheap code checks, and the most important is making the agent account for every relevant item before it can finish.</aside>
+<aside class="ask"><strong>An interviewer may ask:</strong> What would you change in your design? &mdash; Close the gap between coverage and the agent: coverage proves every part was read, but nothing proves the agent used what coverage flagged. I'd add a cited-or-dismissed rule before finish, then the sign, unit and column checks on each figure, because each of those can turn into a false pass, the one error screening exists to prevent.</aside>
 </section><section id="practice"><span class="lvtag">Level 11</span><h2>Interview Practice</h2>
 <p>Say each answer aloud before opening it. Good answers name the decision, the reason and the trade-off, and use a real number.</p>
 <p class="controls"><button type="button" id="open-all">Open all answers</button> <button type="button" id="close-all">Close all</button></p>
@@ -809,7 +1561,121 @@ explanation says 'malt liquor'. The principle: no model can be made never wrong,
 <details class="qa"><summary>What would you do differently?</summary><p>Build the evaluation set earlier. I tuned on one report for 13 rounds; a small scored set would have shown which changes helped in general and which only fixed that report.</p></details>
 <details class="qa"><summary>What are you proudest of?</summary><p>That a wrong model answer can&#x27;t quietly become the result: every number traces to a box in the PDF, a person approves it, and anyone can re-verify the result offline.</p></details>
 <details class="qa"><summary>What did the AI tools do and what did you do?</summary><p>Answer honestly about how you built it: which design decisions you made, what you reviewed, and what you verified yourself.</p></details>
-</section><section id="glossary"><span class="lvtag">Reference</span><h2>Glossary</h2><div class="tw"><table class=""><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td>Assessment</td><td>One report being screened; its ID is also the LangGraph thread ID.</td></tr><tr><td>Evidence element</td><td>One addressable piece of the extracted PDF (heading, paragraph, table, cell, value) with page and box.</td></tr><tr><td>Extraction run</td><td>One versioned extraction of a PDF, reused by fingerprint.</td></tr><tr><td>Coverage</td><td>Node 3: a label for every coverable element.</td></tr><tr><td>Session</td><td>One investigation round of the agent (up to 60 turns).</td></tr><tr><td>Proposal</td><td>A record the agent creates through a tool: F (figure), C (classification), D (denominator part), Q (question), ...</td></tr><tr><td>To-do list</td><td>Open work computed by code; blocking items stop finish.</td></tr><tr><td>Second check</td><td>An independent model review of classifications after a session.</td></tr><tr><td>Review ledger</td><td>Append-only rows of the reviewer's decisions; revision = latest row ID.</td></tr><tr><td>Snapshot</td><td>One plain record of everything the calculation needs.</td></tr><tr><td>Frozen calculation</td><td>A numbered, hashed version; never changed.</td></tr><tr><td>Dossier</td><td>The exported result with evidence and snapshot; verifiable offline.</td></tr><tr><td>Needs configuration</td><td>A paused run a person can fix and resume.</td></tr><tr><td>Gateway</td><td>The self-hosted LiteLLM proxy every model call goes through.</td></tr><tr><td>Span / artifact</td><td>A stored step with input, steps and output / a hashed JSON file.</td></tr></tbody></table></div></section></main><script>
+</section><section id="glossary"><span class="lvtag">Reference</span><h2>Glossary</h2><div class="tw"><table class=""><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td>Assessment</td><td>One report being screened; its ID is also the LangGraph thread ID.</td></tr><tr><td>Checkpoint</td><td>LangGraph's saved graph position and state for one thread, written after every node to data/checkpoints.sqlite3.</td></tr><tr><td>Interrupt</td><td>LangGraph's pause for a person (node 5); resumed with Command(resume=decision).</td></tr><tr><td>Repeat-safe (idempotent)</td><td>Running a step again changes nothing: it finds its earlier result by a fixed key.</td></tr><tr><td>Evidence element</td><td>One addressable piece of the extracted PDF (heading, paragraph, table, cell, value) with page and box.</td></tr><tr><td>Extraction run</td><td>One versioned extraction of a PDF, reused by fingerprint.</td></tr><tr><td>Coverage</td><td>Node 3: a label for every coverable element.</td></tr><tr><td>Session</td><td>One investigation round of the agent (up to 60 turns).</td></tr><tr><td>Proposal</td><td>A record the agent creates through a tool: F (figure), C (classification), D (denominator part), Q (question), ...</td></tr><tr><td>To-do list</td><td>Open work computed by code; blocking items stop finish.</td></tr><tr><td>Second check</td><td>An independent model review of classifications after a session.</td></tr><tr><td>Review ledger</td><td>Append-only rows of the reviewer's decisions; revision = latest row ID.</td></tr><tr><td>Snapshot</td><td>One plain record of everything the calculation needs.</td></tr><tr><td>Frozen calculation</td><td>A numbered, hashed version; never changed.</td></tr><tr><td>Dossier</td><td>The exported result with evidence and snapshot; verifiable offline.</td></tr><tr><td>Needs configuration</td><td>A paused run a person can fix and resume.</td></tr><tr><td>Gateway</td><td>The self-hosted LiteLLM proxy every model call goes through.</td></tr><tr><td>Span / artifact</td><td>A stored step with input, steps and output / a hashed JSON file.</td></tr></tbody></table></div></section><section id="qa"><span class="lvtag">Reference</span><h2>Q&amp;amp;A: The Workflow, Question by Question</h2>
+<p>Questions a newcomer asked while checking their own summary of the workflow, with the answers, in the order they were asked. The figures are from the Heineken rerun's database (extraction <code>3e892fa4…</code>, session <code>…:investigation:1</code>).</p>
+
+<h3>Q1. Is this summary of the workflow correct?</h3>
+<p><em>&ldquo;Upload the PDF. Docling and pdfplumber extract it page by page: pdfplumber the exact figures and positions, Docling the meaning, such as row 3, column 2. Partial pages are mostly pictures needing OCR, marked yellow. Coverage classifies each item as relevant, uncertain or unrelated, batch by batch. Investigate is ReAct with a list of goals; verify checks the goals are reached. A person reviews each item, can send it back with comments, until they accept. Finally a calculate node applies the formula and outputs a report.&rdquo;</em></p>
+<p>Mostly right. The corrections:</p>
+<div class="tw"><table class=""><thead><tr><th>Step</th><th>Verdict</th><th>Correction</th></tr></thead><tbody><tr><td>Upload</td><td>Right</td><td>The upload is checked too: PDF header, 50 MB limit, SHA-256 stored. Extraction later refuses a file whose hash has changed.</td></tr><tr><td>Extraction</td><td>Mostly</td><td>Both tools find headings, paragraphs and tables. pdfplumber reads the PDF's text layer with exact coordinates; Docling renders each page and runs layout models (regions, then TableFormer for rows and columns), taking the text from the text layer (OCR is off). Partial pages are shown amber, and pictures are only one cause: also <code>(cid:N)</code> text (Heineken pages 134&ndash;139), a page Docling found nothing on, or Docling failing.</td></tr><tr><td>Coverage</td><td>Fix</td><td>Four labels, including <strong>context</strong> (not income, but needed to read it, e.g. RM'000). Code first drops duplicates and page furniture (12,221 items to about 3,000).</td></tr><tr><td>Investigate</td><td>ReAct right; goals and verify wrong</td><td>There is no fixed goal list: code works out a to-do list each turn, and <code>finish</code> is refused while a blocking item remains. Verify does not check goals: it is a one-pass critic after <code>finish</code> that re-reads each classification and total-income part against its evidence, and may reclassify or flag <code>needs_review</code>. It never sends the agent back.</td></tr><tr><td>Human review</td><td>Right</td><td>It shows a preview ratio first. &ldquo;Investigate&rdquo; with a note starts a new round (a new session) that builds on the case so far.</td></tr><tr><td>Last node</td><td>Fix</td><td>It is called <code>report</code>. It freezes a snapshot with the person's decisions, runs the Decimal calculation and saves a numbered version with SHA-256 hashes. Results: fails, passes or insufficient evidence. The dossier is a separate export.</td></tr></tbody></table></div>
+
+<h3>Q2. Why does it matter which row and column a figure is in?</h3>
+<p>A bare &ldquo;1,010&rdquo; means nothing. The <strong>row</strong> says what it is (&ldquo;Interest income from licensed banks&rdquo;); the <strong>column</strong> says whose and which year (&ldquo;Group, 2025, RM'000&rdquo;). Code uses the row label (<code>table_rows()</code>), for example to check the company's &ldquo;total&rdquo; sits on a total row. It does not yet use the column to check the year (flaw 2 in <a href="#flaws">10.1</a>).</p>
+
+<h3>Q3. Docling renders the layout. How is a figure matched to it, and if Docling records boxes, why pdfplumber?</h3>
+<p>Docling does know the figures: its table model splits the table into cells, each with a box, a row, a column and its text. The match with pdfplumber is pure geometry (<code>extraction.py:293-298</code>): if a pdfplumber value's box lies inside a Docling cell's box (0.3% tolerance), the value gets <code>parent_id</code> = that cell. No model is involved. Heineken page 94:</p>
+<div class="code"><div class="codehead">Docling table d6111 and its cells</div><pre><code>| | Group - 2025 RM&#x27;000 | Group - 2024 RM&#x27;000 | Company - 2025 RM&#x27;000 | Company - 2024 RM&#x27;000 |
+| Interest income received from deposits placed with licensed banks | 1,010 | 1,180 | 960 | 1,134 |
+
+r1 c1  &quot;2025 RM&#x27;000&quot;   box [0.262, 0.518, 0.298, 0.551]
+r2 c1  &quot;1,010&quot;         box [0.273, 0.602, 0.298, 0.615]
+r2 c4  &quot;1,134&quot;         box [0.476, 0.602, 0.500, 0.615]
+
+pdfplumber &quot;1,010&quot;  box [0.273, 0.601, 0.298, 0.616]  parent e9701      (pdfplumber&#x27;s own table cell)
+pdfplumber &quot;1,134&quot;  box [0.476, 0.601, 0.500, 0.616]  parent d6111:c10  (Docling cell r2 c4)</code></pre></div>
+<p>For a clean one-page table the two mostly duplicate each other. pdfplumber earns its place where Docling alone falls short:</p>
+<div class="tw"><table class=""><thead><tr><th>Case</th><th>Docling alone</th><th>With pdfplumber</th></tr></thead><tbody><tr><td>A number inside a paragraph</td><td>One box for the whole paragraph</td><td>Each number is its own item with its own box</td></tr><tr><td>A table across two pages</td><td>No cells, only a table box</td><td>Every number still has an exact box</td></tr><tr><td>Docling fails or skips content</td><td>That content is gone</td><td>pdfplumber's items are kept; the page is marked partial</td></tr><tr><td>Page status</td><td>&mdash;</td><td>Blank, partial or failed per page; <code>(cid:N)</code> pages found</td></tr><tr><td>The <code>reextract_page</code> tool</td><td>&mdash;</td><td>The agent can re-read one page with pdfplumber</td></tr></tbody></table></div>
+
+<h3>Q4. A table has two cells reading 1,010. Which one does pdfplumber's 1,010 match?</h3>
+<p>The one it physically sits in. The join compares boxes, never text, so two equal numbers at different places match different cells. Edge case: if two cell boxes overlap (a header spanning columns), the first candidate wins.</p>
+
+<h3>Q5. What does the stored data look like after the join?</h3>
+<p>Nothing is merged. Both sets are kept side by side in the <code>evidence</code> table, linked by <code>parent_id</code>. Page 94 alone holds 410 items: Docling 4 tables, 129 cells, 21 paragraphs, 5 headings; pdfplumber 4 tables, 79 cells, 110 values, 55 paragraphs, 3 headings. Every item of page 94 was exported to <code>.cache/out/page94-evidence.csv</code> (id, kind, source, row, column, parent, box, text).</p>
+<div class="code"><div class="codehead">Linked items</div><pre><code>d6111       table  docling     whole table as markdown
+d6111:c2    cell   docling     &quot;2025 RM&#x27;000&quot;  row 1 col 1  parent d6111
+d6111:c10   cell   docling     &quot;1,134&quot;        row 2 col 4  parent d6111
+e9705       value  pdfplumber  &quot;1,134&quot;  exact box          parent d6111:c10   &lt;- the join</code></pre></div>
+
+<h3>Q6. Does the agent read a combined result? Is pdfplumber only for the highlight?</h3>
+<p><code>read_page</code> returns both: Docling's items first, then pdfplumber's paragraphs, tables and values. The row and column context is easiest to read from Docling's table markdown, so the agent sees 1,010 under &ldquo;2025 RM'000&rdquo;. pdfplumber is more than the highlight: the agent can cite a pdfplumber value as a figure's evidence, pdfplumber paragraphs and tables are searchable, and code uses the <code>parent_id</code> links for row labels and the currency check.</p>
+
+<h3>Q7. &ldquo;RM'000&rdquo; and the number are stored separately. Is the 000 lost?</h3>
+<p>There is no 000 to lose. In the report RM'000 is a column header meaning &ldquo;in thousands&rdquo;; the figure is printed as 1,010 (RM 1,010,000). Header and number are separate cells, as on paper, related by the column. The agent reads the whole table and records <code>amount 1010, unit thousands</code>; code multiplies by 1,000. Weak spot: the agent chooses the unit and code does not check it against the header (flaw 4).</p>
+
+<h3>Q8. What is searchable, and does coverage label each row?</h3>
+<div class="tw"><table class=""><thead><tr><th>Kind</th><th>Docling</th><th>pdfplumber</th><th>Searchable by the agent</th><th>Labelled by coverage</th></tr></thead><tbody><tr><td>heading</td><td>751</td><td>300</td><td>Yes</td><td>Yes</td></tr><tr><td>paragraph</td><td>3,781</td><td>7,143</td><td>Yes</td><td>Yes</td></tr><tr><td>table</td><td>135</td><td>111</td><td>Yes</td><td>Yes, the whole table</td></tr><tr><td>cell</td><td>5,293</td><td>2,571</td><td>Yes</td><td>No</td></tr><tr><td>value</td><td>&mdash;</td><td>6,081</td><td>No (<code>investigation.py:437</code>)</td><td>No</td></tr></tbody></table></div>
+<p>Headings, paragraphs and tables are <code>coverable</code>; they add up to the 12,221 coverage starts from. Coverage never labels rows or cells: a table is one item, split into parts only above 7,000 characters.</p>
+
+<h3>Q9. Is search pdfplumber-based, to locate the exact box?</h3>
+<p>Search and locate are separate steps. (1) Extraction writes the text of headings, paragraphs, tables and cells from <strong>both</strong> tools into <code>evidence_search</code>. (2) <code>search_evidence</code> matches words, with no positions involved, and can return Docling or pdfplumber items. (3) Each hit carries its item's own box, so the location is the box of whichever tool produced it. (4) The UI draws that box. Bare pdfplumber values are kept out of search results.</p>
+
+<h3>Q10. pdfplumber's box is tighter. Shouldn't it take priority?</h3>
+<p>For a figure, ideally yes, but the code does not do that: the UI highlights the box of whatever item was cited (<code>PdfSourceViewer.tsx:93</code>). Heineken's F3 (revenue 2,798,448) cites <code>d3758</code>, a whole Docling table, so opening F3 highlights the table, not the number. Fix: when a table or cell is cited, find the pdfplumber value inside it with the same amount through <code>parent_id</code> and highlight that, with the table as context; better, require the agent to cite the cell or value, which would also allow the year and unit checks (flaws 2 and 4).</p>
+
+<h3>Q11. How is a batch defined, when is an item split, and when does <code>element_groups()</code> run?</h3>
+<p>All inside <code>run_coverage()</code>, before any model call:</p>
+<ol>
+<li><code>review_units()</code> (<code>coverage.py:196</code>) measures each item's text. Over 7,000 characters, it cuts at line breaks into <code>#part1</code>, <code>#part2</code>&hellip; on the spot, with the table's header lines attached to each part. Shorter items become one unit.</li>
+<li><code>pack_batches()</code> (<code>coverage.py:230</code>) calls <code>element_groups()</code> (<code>coverage.py:219</code>), which groups consecutive units of the same item. Each group is placed whole: if it doesn't fit, the current batch is closed and the group starts the next. Batches hold up to 36,000 characters for Haiku (12,000 local), in reading order. Heineken needed 47.</li>
+<li>Exception: one item bigger than a whole batch gets batches of its own and is cut at the size limit.</li>
+</ol>
+
+<h3>Q12. How is the to-do list composed? What does &ldquo;code works out&rdquo; mean?</h3>
+<p>A plain Python function, <code>to_do()</code> (<code>investigation.py:1112</code>), with no model. Before every turn it reads every record from the database, runs the provisional calculation and applies fixed rules:</p>
+<div class="tw"><table class=""><thead><tr><th>Condition in code</th><th>To-do line</th><th>Blocks finish</th></tr></thead><tbody><tr><td>A figure has no classification</td><td>Classify F3, or record a question saying why it cannot be</td><td>Yes</td></tr><tr><td>A figure has two classifications</td><td>Withdraw the wrong one</td><td>Yes</td></tr><tr><td>A figure comes only from the company's disclosure</td><td>Propose the same amount from the audited statements</td><td>Yes</td></tr><tr><td>An income figure is not part of group total income</td><td>Propose it as a part, or explain</td><td>Yes</td></tr><tr><td>The company's stated total differs from the audited parts</td><td>Find the line that explains it</td><td>Yes</td></tr><tr><td>The company's disclosure is not recorded or compared</td><td>Record it with propose_income_fact</td><td>Yes</td></tr><tr><td>A part of total income is missing</td><td>Propose it, or ask a question</td><td>No (advice)</td></tr></tbody></table></div>
+<p>The list changes as the agent works: record a figure and &ldquo;classify it&rdquo; appears; classify it and the line disappears.</p>
+
+<h3>Q13. What does classification mean, and why is it separate from recording a figure?</h3>
+<p>Recording (<code>propose_income_fact</code>, giving F&hellip;) answers &ldquo;what does the report say&rdquo;: amount, unit, year, where. Classifying (<code>propose_classification</code>, giving C&hellip;) answers &ldquo;is it halal&rdquo;: which Shariah policy, with a factor, 1 non-compliant or 0 permissible. The same figure is used twice: in the total at full value, and in the numerator times its factor. Heineken:</p>
+<div class="code"><div class="codehead">The real case</div><pre><code>F3  Revenue (beverages, mainly alcoholic)  2,798,448   C1 SC-BI-ALCOHOL      factor 1
+F5  Finance income (bank interest)             1,010   C2 SC-BI-INTEREST     factor 1
+F4  Other operating income                     6,430   C3 SC-BI-PERMISSIBLE  factor 0
+
+Numerator   = 2,798,448x1 + 1,010x1 + 6,430x0 = 2,799,458
+Denominator = D1 F3 + D2 F4 + D3 F5           = 2,805,888  (equals the company&#x27;s own total, F1)
+Ratio       = 99.77%  -&gt; fails</code></pre></div>
+
+<h3>Q14. Where do F3 and F5 come from? Are they hallucinated?</h3>
+<p>No. Code assigns them when a record is saved (<code>investigation.py:401-403</code>): a prefix by type (F figure, C classification, D total-income part, Q question) and a running count.</p>
+
+<h3>Q15. Must recording and classifying be in separate turns?</h3>
+<p>Not by rule, but in practice: classifying needs the figure's ID, which is returned only after <code>propose_income_fact</code> runs. In this run: turn 10 recorded F3, F4, F5; turn 11 classified F3 (alcohol) and F5 (interest); turn 13 classifying F4 was refused (evidence did not describe the activity); turn 21 refused again (rationale mentioned alcohol for a permissible policy); turn 22 accepted it, sent for review.</p>
+
+<h3>Q16. How does the agent decide which tools to call, and do results affect the next call?</h3>
+<p>The model chooses. Each turn Haiku gets the system rules, the case summary, the reading log, the to-do list, last turn's tool results and the 21 tool definitions, with <code>tool_choice: any</code>, and returns 1&ndash;5 calls. Results drive the next turn, which is what makes it ReAct. In this run: turn 1 read pages 112&ndash;113 and listed relevant coverage; turn 2 searched &ldquo;Shariah Non-Compliant income group total income&rdquo;; turn 4 read page 74 and recorded the company's figures; turn 5 looked up note 13 and searched &ldquo;share of profit associate&rdquo;. A refusal (&ldquo;Amount does not appear in&hellip;&rdquo;) becomes the next turn's result, and the agent retries.</p>
+
+<h3>Q17. Once every rule is met, is the screening complete?</h3>
+<p>No. Meeting the rules only lets the agent call <code>finish</code>. Then the second check runs, the review node pauses for a person with its own blocking list (open questions, coverage gaps, mixed periods or currencies), and only after acceptance does <code>report</code> freeze a result. The rules check the case is consistent, not that it is complete (<a href="#flaws">10.1</a>). This rerun ended <code>needs_evidence</code>, with question Q1 open about share of profit.</p>
+
+<h3>Q18. What do the case summary and reading log look like?</h3>
+<div class="code"><div class="codehead">Case summary (case_summary)</div><pre><code>income_fact:    {id F5, label &quot;Finance income (interest...)&quot;, amount 1010, currency MYR, unit thousands,
+                 period FY2025, scope group, role component, value_evidence_id ...d3758, value_page 74,
+                 source_kind financial_statements}
+classification: {C1, F3, SC-BI-ALCOHOL, 1}, {C2, F5, SC-BI-INTEREST, 1}, {C3, F4, SC-BI-PERMISSIBLE, 0}   &lt;- numerator parts
+denominator:    {D1, F3, revenue}, {D2, F4, other_income}, {D3, F5, other_income}                  &lt;- denominator parts
+question:       {Q1, &quot;Does the group&#x27;s share of profit...&quot;, components [share_of_profit]}
+provisional_calculation: latest only, {ratio_percent, issues}</code></pre></div>
+<div class="code"><div class="codehead">Reading log (reading_log)</div><pre><code>pages_read:      [74, 112, 113]
+coverage_listed: [&quot;relevant from page 1&quot;]
+searches:        [{query &quot;Shariah Non-Compliant income group total income&quot;, found 10, first 3 hits}, ...]
+notes_looked_up: [&quot;13&quot;]
+evidence_read:   the last few items read, with their text</code></pre></div>
+
+<h3>Q19. How is a question composed, and how did code know turn 21's question was already asked?</h3>
+<p>The agent writes it with <code>record_question</code> (<code>investigation.py:158</code>): <code>question</code>, <code>why_it_matters</code>, <code>fact_ids</code> (figures it blocks), <code>components</code> (parts of total income the report does not show) and <code>about_disclosure</code>. Code does not compare wording. Each question has keys from its structured fields (<code>question_keys()</code>): each fact ID, each component, and &ldquo;disclosure&rdquo;. If every key of a new question is already held by open questions, it is refused (<code>investigation.py:556-563</code>). Q1 had <code>components [share_of_profit]</code>; turn 21 asked again with the same component and was refused. The rule exists because an open question clears a blocking to-do, so without it the agent could ask instead of working.</p>
+
+<h3>Q20. Could different wording give a different key?</h3>
+<p>No. <code>components</code> is a <code>Literal</code> of exactly <code>revenue</code>, <code>other_income</code>, <code>share_of_profit</code>, enforced by the Pydantic schema and strict tool mode; <code>about_disclosure</code> is a boolean; <code>fact_ids</code> must exist. &ldquo;Associates' profit&rdquo; or &ldquo;JV income&rdquo; can only be expressed as <code>share_of_profit</code>. The remaining gap: a question with no keys is never treated as a duplicate, but it also clears no to-do, so it gives no shortcut.</p>
+
+<h3>Q21. Why a denominator record but no numerator record? Shouldn't every figure be in the denominator?</h3>
+<p>The denominator is group total <strong>income</strong>, not every number: revenue, other income (including finance income) and share of profit. Not expenses, profit lines, assets, company-only figures, or a breakdown of a line already counted. Which lines go in is a judgement, so each part is an explicit record (D&hellip;); a wrong choice changes the answer (a breakdown added on top of its total gives a false pass, flaw 5).</p>
+<p>The numerator follows the same principle, only income lines, each counted once, and it is recorded too: <strong>the classification records are the numerator's parts</strong>, side by side with the D records in the case summary. Neither sum is stored; code calculates both every time, so a total can never drift from its parts (for example after a person rejects C2). Each classified income figure must also be inside total income, or the &ldquo;left out of total&rdquo; to-do blocks <code>finish</code>.</p>
+<p>One small improvement: the calculation entry in the case summary shows only the ratio and issues (<code>investigation.py:1305</code>). Adding the numerator and denominator sums would let the agent see the amounts behind the percentage and spot a part counted twice.</p>
+
+<h3>Q22. Are the current tools enough?</h3>
+<p>For a report like Heineken, yes: 21 tools for reading (search, read page or item, list coverage, find note, policies, re-read a page) and recording (figure, classification, total-income part, reconcile, compare with disclosure, question, contradiction, withdraw, provisional calculation, finish). The gaps:</p>
+<div class="tw"><table class=""><thead><tr><th>Missing</th><th>Why it matters</th></tr></thead><tbody><tr><td>Dismiss a coverage item with a reason</td><td>Needed to close the coverage gap (flaw 1)</td></tr><tr><td>OCR for picture pages</td><td><code>reextract_page</code> re-reads only the text layer</td></tr><tr><td>Cite a single cell and its column</td><td>Would allow the year and unit checks (flaws 2 and 4)</td></tr><tr><td>Split one figure across activities</td><td>A mixed business (70% hotel, 30% bar): the agent can give a figure only one policy; the review side has allocations, the agent cannot propose them</td></tr></tbody></table></div>
+</section></main><script>
 const links=[...document.querySelectorAll('nav a[href^="#"]')];
 const obs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id))}})},{rootMargin:'-20% 0px -70% 0px'});
 document.querySelectorAll('main section').forEach(s=>obs.observe(s));
