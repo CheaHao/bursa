@@ -13,10 +13,10 @@ frontend/playwright-report/
 .claude/settings.local.json
 
 # Personal material: never commit
-*maistorage*
-*MaiStorage*
-*portfolio*
-*Portfolio*
+*[mM][aA][iI][sS][tT][oO][rR][aA][gG][eE]*
+*[aA][nN][tT][ _-][iI][nN][tT][eE][rR][nN][aA][tT][iI][oO][nN][aA][lL]*
+*[aA][nN][tT][iI][nN][tT][eE][rR][nN][aA][tT][iI][oO][nN][aA][lL]*
+*[pP][oO][rR][tT][fF][oO][lL][iI][oO]*
 *resume*
 *Resume*
 docs/bursa-screening.html
@@ -24,3 +24,5 @@ docs/bursa-screening/
 docs/bursa-project-experience.txt
 docs/meetflow.html
 docs/Interview Presentation*
+docs/slides.pdf
+docs/slides-spoken-script.txt
